@@ -23,7 +23,7 @@ public:
     /// Calculate the key of a file, by ftok with its creation time (more entropy)
     static key_t calculate_key(const eckit::PathName&);
 
-    /// Get or create (0600) a segment, on huge pages unless disabled ($MIR_CACHE_SHM_HUGETLB)
+    /// Get or create (0600) a segment, on huge pages if enabled ($MIR_CACHE_SHM_HUGETLB)
     static int shmget(key_t, size_t size);
 
     /// Get a segment, on regular pages if huge pages (SHM_HUGETLB) aren't reserved
