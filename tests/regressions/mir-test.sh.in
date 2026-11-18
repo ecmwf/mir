@@ -7,7 +7,8 @@
 #   # post-process    options (lines starting with '$' set the environment)
 #   # action-plan     reference, as --dump-action-plan-file (data directory as $tests_data_dir)
 #   # grid-plan       reference, as --dump-grid-plan-file
-#   # grib_get        assertions, key=value of the output (values[N]=value for the N-th value)
+#   # grib_get        assertions, key=value of the output (values[N]=value for the N-th value), of the first message;
+#   # grib_get count=N  of the N-th message (other text after the header is a comment)
 #
 # Tests named .fail. are expected to fail: they pass if mir or a check fails, and fail if all succeed
 #
@@ -32,6 +33,7 @@ pwd
 rm -f {action-plan,grid-plan}.${t}{,.reference} data.{in,out}.$t
 
 section=
+message=
 input=
 env=
 options=
@@ -40,9 +42,11 @@ while IFS= read n
 do
     [[ -n "$n" ]] || continue
 
-    if [[ "$n" =~ ^#\ (input|post-process|action-plan|grid-plan|grib_get)(\ .*)?$ ]]
+    if [[ "$n" =~ ^#\ (input|post-process|action-plan|grid-plan|grib_get)(\ (.*))?$ ]]
     then
         section=${BASH_REMATCH[1]}
+        message=count=1
+        [[ ! "${BASH_REMATCH[3]}" =~ ^(count=[1-9][0-9]*)(\ |$) ]] || message=${BASH_REMATCH[1]}
         continue
     fi
 
@@ -53,7 +57,7 @@ do
         post-process)  if [[ $n =~ ^\$ ]]; then env="$env ${n/?}"; else options="$options $n"; fi ;;
         action-plan)   echo "$n" >> action-plan.${t}.reference ;;
         grid-plan)     echo "$n" >> grid-plan.${t}.reference ;;
-        grib_get)      assertions+=("$n") ;;
+        grib_get)      assertions+=("$message $n") ;;
         *)             echo "line outside of a section: $n"; exit 1 ;;
     esac
 done < $1
@@ -104,6 +108,12 @@ env $env $mir $dumps $options $(pwd)/data.in.$t $(pwd)/data.out.$t || failed "mi
 
 checks=0
 
+trim() {
+    local s="$1"
+    s="${s#"${s%%[![:space:]]*}"}"
+    echo "${s%"${s##*[![:space:]]}"}"
+}
+
 if [[ -r action-plan.${t}.reference ]]
 then
     sed "s|${tests_data_dir}|\$tests_data_dir|g" action-plan.$t > action-plan.$t.data
@@ -119,15 +129,19 @@ fi
 
 for a in ${assertions[@]+"${assertions[@]}"}
 do
-    set $(echo $a | tr '=' ' ')
-    if [[ $1 =~ values\[([0-9]+)\] ]]
+    message=${a%% *}
+    a=${a#* }
+    key=$(trim "${a%%=*}")
+    value=$(trim "${a#*=}")
+    if [[ $key =~ values\[([0-9]+)\] ]]
     then
-        g=$($grib_get -wcount=1 -i ${BASH_REMATCH[1]} data.out.$t) || failed "$1: not found"
+        g=$($grib_get -w $message -i ${BASH_REMATCH[1]} data.out.$t) || failed "$key: not found ($message)"
         g="$(echo $g | tr -d '[:space:]')"
     else
-        g=$($grib_get -wcount=1 -p $1 data.out.$t) || failed "$1: not found"
+        g=$($grib_get -w $message -p $key data.out.$t) || failed "$key: not found ($message)"
     fi
-    [ "$g" == "$2" ] || failed "$1: expected [$2], got [$g]"  # compares strings not floats
+    [[ -n "$g" ]] || failed "$key: no output message $message"
+    [[ "$g" == "$value" ]] || failed "$key ($message): expected [$value], got [$g]"  # compares strings not floats
     checks=1
 done
 
