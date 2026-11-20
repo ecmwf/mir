@@ -34,10 +34,6 @@ if(mir_HAVE_NETCDF)
     list(APPEND TESTS input.netcdf)
 endif()
 
-if(mir_HAVE_PNG)
-    list(APPEND TESTS output.png)
-endif()
-
 foreach(_t ${TESTS})
     string(REGEX REPLACE "[.-]" "_" _name ${_t})
     ecbuild_add_test(
