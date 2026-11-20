@@ -84,7 +84,6 @@ struct MIRVersion : MIRTool {
 
             out << "features";
             out.startObject();
-            out << "HAVE_NETCDF" << MIR_HAVE_NETCDF;
             out << "HAVE_OMP" << MIR_HAVE_OMP;
             out << "HAVE_PROJ" << static_cast<bool>(eckit_HAVE_PROJ);
             out.endObject();
@@ -122,9 +121,8 @@ struct MIRVersion : MIRTool {
         out << '\n';
 
         out << "\nFeatures:";
-        out << "\n  HAVE_NETCDF      : " << on_off(MIR_HAVE_NETCDF);
-        out << "\n  HAVE_OMP         : " << on_off(MIR_HAVE_OMP);
-        out << "\n  HAVE_PROJ        : " << on_off(eckit_HAVE_PROJ);
+        out << "\n  HAVE_OMP     : " << on_off(MIR_HAVE_OMP);
+        out << "\n  HAVE_PROJ    : " << on_off(eckit_HAVE_PROJ);
         out << '\n';
 
         out << "\nLibraries:";

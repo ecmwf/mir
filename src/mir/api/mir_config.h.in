@@ -16,5 +16,4 @@ constexpr bool mir_to_bool(int x = 0) {
     return x != 0;
 }
 
-constexpr bool MIR_HAVE_NETCDF = mir_to_bool(@mir_HAVE_NETCDF@);
-constexpr bool MIR_HAVE_OMP    = mir_to_bool(@mir_HAVE_OMP@);
+constexpr bool MIR_HAVE_OMP = mir_to_bool(@mir_HAVE_OMP@);
