@@ -4,7 +4,9 @@
 
 #include "mir/util/MissingValue.h"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "mir/param/DefaultParametrisation.h"
 #include "mir/util/Exceptions.h"
@@ -21,6 +23,21 @@ double missing_value(const param::MIRParametrisation& param) {
 
     ASSERT(!std::isnan(missingValue));
     return missingValue;
+}
+
+
+double unique_missing_value(const MIRValuesVector& values, double missingValue,
+                            const param::MIRParametrisation& param) {
+    ASSERT(!values.empty());
+
+    const std::vector<double> candidates{missingValue, missing_value(param)};
+    for (const auto& mv : candidates) {
+        if (std::find(values.begin(), values.end(), mv) == values.end()) {
+            return mv;
+        }
+    }
+
+    throw exception::SeriousBug("unique_missing_value: failed to get a unique missing value");
 }
 
 
