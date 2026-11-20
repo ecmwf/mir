@@ -10,7 +10,6 @@
 
 
 #cmakedefine01 mir_HAVE_ECKIT_CODEC
-#cmakedefine01 mir_HAVE_PNG
 
 
 constexpr bool mir_to_bool(int x = 0) {
@@ -19,4 +18,3 @@ constexpr bool mir_to_bool(int x = 0) {
 
 constexpr bool MIR_HAVE_NETCDF = mir_to_bool(@mir_HAVE_NETCDF@);
 constexpr bool MIR_HAVE_OMP    = mir_to_bool(@mir_HAVE_OMP@);
-constexpr bool MIR_HAVE_PNG    = mir_to_bool(@mir_HAVE_PNG@);
