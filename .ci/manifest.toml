@@ -17,12 +17,6 @@ allow-stale-deps = true
 add-to-path = ["bin"]
 
 [[deps]]
-repo = "ecmwf/stack-dependencies"
-package = "netcdf_cxx4"
-ref = "master"
-compiler-inputs = ["cxx-compiler"]
-
-[[deps]]
 repo = "ecmwf/eccodes"
 package = "eccodes"
 ref = "develop"
