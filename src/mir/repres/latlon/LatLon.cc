@@ -4,18 +4,17 @@
 
 #include "mir/repres/latlon/LatLon.h"
 
-#include <cmath>
 #include <memory>
 #include <ostream>
 #include <sstream>
 
+#include "eckit/geo/range/Regular.h"
 #include "eckit/log/JSON.h"
 #include "eckit/spec/Custom.h"
 #include "eckit/types/FloatCompare.h"
 #include "eckit/types/Fraction.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/iterator/detail/RegularIterator.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
@@ -282,22 +281,18 @@ void LatLon::validate(const MIRValuesVector& values) const {
 
 
 void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increments& inc, const PointLatLon& reference) {
-    using eckit::Fraction;
-    using iterator::detail::RegularIterator;
+    using eckit::geo::range::Regular;
 
-    Fraction sn = inc.south_north().latitude().fraction();
-    Fraction we = inc.west_east().longitude().fraction();
+    const auto sn = inc.south_north().latitude().fraction();
+    const auto we = inc.west_east().longitude().fraction();
     ASSERT(sn > 0);
     ASSERT(we > 0);
-
-    Fraction shift_sn = (reference.lat().fraction() / sn).decimalPart() * sn;
-    Fraction shift_we = (reference.lon().fraction() / we).decimalPart() * we;
 
 
     // Latitude limits
 
-    Latitude n = shift_sn + RegularIterator::adjust(Latitude::NORTH_POLE.fraction() - shift_sn, sn, false);
-    Latitude s = shift_sn + RegularIterator::adjust(Latitude::SOUTH_POLE.fraction() - shift_sn, sn, true);
+    Latitude n = Regular::adjust(Latitude::NORTH_POLE.fraction(), sn, reference.lat().fraction(), false);
+    Latitude s = Regular::adjust(Latitude::SOUTH_POLE.fraction(), sn, reference.lat().fraction(), true);
 
 
     // Longitude limits
@@ -306,10 +301,10 @@ void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increment
 
     Longitude w = bbox.west();
     if (inc.isPeriodic()) {
-        w = shift_we + RegularIterator::adjust(Longitude::GREENWICH.fraction() - shift_we, we, true);
+        w = Regular::adjust(Longitude::GREENWICH.fraction(), we, reference.lon().fraction(), true);
     }
 
-    Longitude e = shift_we + RegularIterator::adjust(w.fraction() + Longitude::GLOBE.fraction() - shift_we, we, false);
+    Longitude e = Regular::adjust(w.fraction() + Longitude::GLOBE.fraction(), we, reference.lon().fraction(), false);
     if (e - w == Longitude::GLOBE) {
         e -= we;
     }
@@ -322,55 +317,43 @@ void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increment
 
 void LatLon::correctBoundingBox(util::BoundingBox& bbox, size_t& ni, size_t& nj, const util::Increments& inc,
                                 const PointLatLon& reference) {
-    using eckit::Fraction;
-    using iterator::detail::RegularIterator;
+    using eckit::geo::range::Regular;
 
-    // a bound within the angular precision of a grid point is the point, so it is included: bounds are encoded to the
-    // microdegree (e.g. truncated inwards, MIR-351), so one is off a grid point by twice that at most (compared
-    // exactly, as fractions), unless the increment is too small to tell
-    auto bound = [](const Fraction& value, const Fraction& inc, const Fraction& ref) {
-        const Fraction precision(2, 1000000);
-        if (inc <= precision + precision) {
-            return value;
-        }
-
-        const auto shift = (ref / inc).decimalPart() * inc;
-        const auto m     = std::llround(static_cast<double>((value - shift) / inc));
-        const auto point = shift + static_cast<Fraction::value_type>(m) * inc;
-        return Fraction::abs(value - point) <= precision ? point : value;
+    // bounds within the precision of a grid point include it, as encoded to the microdegree (MIR-351)
+    auto bound = [](const eckit::Fraction& value, const eckit::Fraction& inc, const eckit::Fraction& ref, bool up) {
+        return inc == 0 ? value : Regular::adjust(value, inc, ref, up, PRECISION);
     };
 
-    const auto sn = inc.south_north().latitude().fraction();
-    const auto we = inc.west_east().longitude().fraction();
-
     // ... but not beyond the poles
-    auto bound_lat = [&](const Latitude& lat) {
-        const auto value = bound(lat.fraction(), sn, reference.lat().fraction());
+    const auto sn  = inc.south_north().latitude().fraction();
+    auto bound_lat = [&](const Latitude& lat, bool up) {
+        const auto value = bound(lat.fraction(), sn, reference.lat().fraction(), up);
         return value < Latitude::SOUTH_POLE.fraction() || value > Latitude::NORTH_POLE.fraction() ? lat.fraction()
                                                                                                   : value;
     };
 
-    auto bound_lon = [&](const Longitude& lon) { return bound(lon.fraction(), we, reference.lon().fraction()); };
-
     // Latitude/longitude ranges
-    RegularIterator lat{bound_lat(bbox.south()), bound_lat(bbox.north()), sn, reference.lat().fraction()};
-    auto n = lat.b();
-    auto s = lat.a();
+    const eckit::geo::range::RegularLatitude lat(sn, bound_lat(bbox.south(), true), bound_lat(bbox.north(), false),
+                                                 reference.lat().fraction());
+    auto n = lat.bf();
+    auto s = lat.af();
 
-    nj = lat.n();
+    nj = lat.size();
     ASSERT(nj > 0);
 
-    RegularIterator lon{bound_lon(bbox.west()), bound_lon(bbox.east()), we, reference.lon().fraction(),
-                        Longitude::GLOBE.fraction()};
-    auto w = lon.a();
-    auto e = lon.b();
+    const auto we = inc.west_east().longitude().fraction();
+    const eckit::geo::range::RegularLongitude lon(
+        we, bound(bbox.west().fraction(), we, reference.lon().fraction(), true),
+        bound(bbox.east().fraction(), we, reference.lon().fraction(), false), reference.lon().fraction());
+    auto w = lon.af();
+    auto e = lon.bf();
 
-    ni = lon.n();
+    ni = lon.size();
     ASSERT(ni > 0);
 
     // checks
-    ASSERT(w + (ni - 1) * lon.inc() == e || ni * lon.inc() == Longitude::GLOBE.fraction());
-    ASSERT(s + (nj - 1) * lat.inc() == n);
+    ASSERT(w + (ni - 1) * lon.increment() == e || ni * lon.increment() == Longitude::GLOBE.fraction());
+    ASSERT(s + (nj - 1) * lat.increment() == n);
 
     bbox = {n, w, s, e};
 }
