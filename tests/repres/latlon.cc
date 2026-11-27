@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "eckit/testing/Test.h"
+#include "eckit/types/Fraction.h"
 
 #include "mir/data/MIRField.h"
 #include "mir/repres/latlon/RegularLL.h"
@@ -176,6 +177,25 @@ CASE("LatLon::globalise (towards the poles)") {
     data::MIRField again(global, true, 9999.);
     again.update(field.direct(0), 0);
     EXPECT(global->globalise(again) == nullptr);
+}
+
+
+CASE("LatLon::correctBoundingBox") {
+    using eckit::Fraction;
+
+    SECTION("MIR-390: of a bounding box 1/240 off the poles and Greenwich") {
+        BoundingBox bbox{Fraction(21599, 240), Fraction(1, 240), Fraction(-21599, 240), Fraction(86399, 240)};
+        const BoundingBox expected(bbox);
+        const Increments inc(Fraction(1, 120), Fraction(1, 120));
+
+        size_t ni = 0;
+        size_t nj = 0;
+        LatLon::correctBoundingBox(bbox, ni, nj, inc, {bbox.south(), bbox.west()});
+
+        EXPECT(bbox == expected);
+        EXPECT_EQUAL(ni, 43200);
+        EXPECT_EQUAL(nj, 21600);
+    }
 }
 
 
