@@ -226,8 +226,7 @@ void NablaFilterFVMT<T>::execute(context::Context& ctx) const {
     params.set("force_include_north_pole", false);
     params.set("force_include_south_pole", false);
 
-    auto grid = field.representation()->atlasGrid();
-    auto mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), grid, params);
+    auto mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), *field.representation(), params);
 
     // Perform operation
     T operation(mesh);
