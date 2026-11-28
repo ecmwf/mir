@@ -125,17 +125,17 @@ CASE("LatLon::globaliseBoundingBox") {
 
     for (const auto& test : tests) {
         SECTION(test.name) {
-            PointLatLon reference(test.area.south(), test.area.west());
+            const PointLonLat reference{test.area.west(), test.area.south()};
 
             BoundingBox global(test.area);
-            LatLon::globaliseBoundingBox(global, test.increments, reference.lonlat());
+            LatLon::globaliseBoundingBox(global, test.increments, reference);
 
             EXPECT(same(global.north(), test.global.north(), 1e-6));
             EXPECT(same(global.west(), test.global.west(), 1e-6));
             EXPECT(same(global.south(), test.global.south(), 1e-6));
             EXPECT(same(global.east(), test.global.east(), 1e-6));
 
-            RepresentationHandle repres(new RegularLL(test.increments, global, reference.lonlat()));
+            RepresentationHandle repres(new RegularLL(test.increments, global, reference));
             const auto& ll = dynamic_cast<const RegularLL&>(*repres);
 
             EXPECT_EQUAL(ll.Ni(), test.Ni);
@@ -181,17 +181,14 @@ CASE("LatLon::globalise (towards the poles)") {
 
 
 CASE("LatLon::correctBoundingBox") {
-    using eckit::Fraction;
-
     SECTION("MIR-390: of a bounding box 1/240 off the poles and Greenwich") {
-        BoundingBox bbox{double(Fraction(21599, 240)), double(Fraction(1, 240)), double(Fraction(-21599, 240)),
-                         double(Fraction(86399, 240))};
+        BoundingBox bbox{21599. / 240., 1. / 240., -21599. / 240., 86399. / 240.};
         const BoundingBox expected(bbox);
-        const Increments inc(Fraction(1, 120), Fraction(1, 120));
+        const Increments inc(1. / 120., 1. / 120.);
 
         size_t ni = 0;
         size_t nj = 0;
-        LatLon::correctBoundingBox(bbox, ni, nj, inc, {bbox.south(), bbox.west()});
+        LatLon::correctBoundingBox(bbox, ni, nj, inc, {bbox.west(), bbox.south()});
 
         EXPECT(bbox == expected);
         EXPECT_EQUAL(ni, 43200);
