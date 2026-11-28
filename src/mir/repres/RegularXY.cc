@@ -212,9 +212,10 @@ util::BoundingBox bounding_box(const eckit::geo::Grid& grid) {
     const auto w    = bbox.west();
 
     // MIR-661 Grid projection handling covering the poles: account for "excessive" bounds
-    Longitude west(w);
-    return {bbox.north(), west, bbox.south(),
-            e - w >= Longitude::GLOBE.value() ? west + Longitude::GLOBE : Longitude(e)};
+    return {bbox.north(), w, bbox.south(),
+            eckit::types::is_approximately_greater_or_equal(e - w, LONGITUDE_GLOBE, PointLonLat::EPS)
+                ? w + LONGITUDE_GLOBE
+                : e};
 }
 
 
@@ -304,7 +305,7 @@ void RegularXY::fillGrib(grib_info& info) const {
         info.grid.grid_type = CODES_UTIL_GRID_SPEC_LAMBERT_CONFORMAL;
 
         // the projection is not rotated
-        info.grid.latitudeOfSouthernPoleInDegrees  = Latitude::SOUTH_POLE.value();
+        info.grid.latitudeOfSouthernPoleInDegrees  = SOUTH_POLE;
         info.grid.longitudeOfSouthernPoleInDegrees = 0.;
 
         info.extra_set("Latin1InDegrees", lat_1);
@@ -438,10 +439,10 @@ private:
     static std::unique_ptr<CustomSpec> make_projection(const param::MIRParametrisation& param) {
         // rotated Lambert is not supported, its points would not be rotated: a southern pole other than [-90, 0], or
         // [0, 0], as producers encode it without rotation (e.g. the GRIB test data)
-        const auto south_lat = get_double(param, "latitudeOfSouthernPoleInDegrees", Latitude::SOUTH_POLE.value());
+        const auto south_lat = get_double(param, "latitudeOfSouthernPoleInDegrees", SOUTH_POLE);
         const auto south_lon = get_double(param, "longitudeOfSouthernPoleInDegrees", 0.);
         if (!eckit::types::is_approximately_equal(std::remainder(south_lon, 360.), 0.) ||
-            !(eckit::types::is_approximately_equal(south_lat, Latitude::SOUTH_POLE.value()) ||
+            !(eckit::types::is_approximately_equal(south_lat, SOUTH_POLE) ||
               eckit::types::is_approximately_equal(south_lat, 0.))) {
             throw exception::UserError(
                 "Lambert: rotation (southern pole other than [-90, 0] or [0, 0]) is not supported");

@@ -203,8 +203,7 @@ public:
             }
         }
 
-        spec->set("rotation",
-                  std::vector<double>{rotation.south_pole_latitude().value(), rotation.south_pole_longitude().value()});
+        spec->set("rotation", std::vector<double>{rotation.south_pole_latitude(), rotation.south_pole_longitude()});
         if (const auto angle = rotation.south_pole_rotation_angle(); angle != 0.) {
             spec->set("rotation_angle", angle);
         }
