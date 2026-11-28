@@ -39,7 +39,8 @@ const char* WeightCacheTraits::name() {
 
 
 int WeightCacheTraits::version() {
-    return 20;
+    // 21: finite element mesh nodes and output points on the input grid's figure
+    return 21;
 }
 
 
