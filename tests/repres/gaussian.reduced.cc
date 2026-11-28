@@ -112,7 +112,12 @@ CASE("Reduced Gaussian grid") {
         const auto extended = global->extendBoundingBox(bbox);
 
         EXPECT(extended.contains(bbox));
-        EXPECT(extended == BoundingBox(lats[1], 0, lats[2], 60));
+        EXPECT(extended == BoundingBox(lats[1], 15, lats[2], 60));
+
+        // one more longitude each way of the rows (increments 18 and 15), whichever the longitudes' sign
+        const auto negative = global->extendBoundingBox({10, -50, -10, -30});
+        EXPECT(eckit::types::is_approximately_equal(negative.west(), -60., PointLonLat::EPS));
+        EXPECT(eckit::types::is_approximately_equal(negative.east(), -15., PointLonLat::EPS));
 
         const auto wide = global->extendBoundingBox({10, 1, -10, 350});
         EXPECT(eckit::types::is_approximately_equal(wide.west(), 0., PointLonLat::EPS));
