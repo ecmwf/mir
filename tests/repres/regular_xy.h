@@ -102,8 +102,7 @@ inline RepresentationHandle representation(const std::string& msg) {
 inline points_t points(const Representation& repres) {
     points_t visited;
     for (const auto& point : repres.canonicalGridUnrotated()) {
-        // as doubles: points beyond a space_view's visible disc aren't finite
-        const auto& p = std::get<PointLonLat>(point);
+        const auto p = std::get<PointLonLat>(point);
         visited.push_back({p.lat(), p.lon()});
     }
     return visited;
