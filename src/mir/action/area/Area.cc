@@ -18,6 +18,7 @@
 #include "mir/key/Area.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/repres/Representation.h"
+#include "mir/util/Angles.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/IndexMapping.h"
 
@@ -28,7 +29,7 @@ namespace mir::action {
 struct LL {
     double lat_;
     double lon_;
-    LL(Latitude lat, Longitude lon) : lat_(lat.value()), lon_(lon.value()) {}
+    LL(double lat, double lon) : lat_(lat), lon_(lon) {}
     bool operator<(const LL& other) const {
         // Order must be like natural scanning mode
         if (lat_ == other.lat_) {
@@ -50,10 +51,10 @@ void Area::apply(const repres::Representation& repres, util::BoundingBox& bbox, 
                  bool projection) {
     std::map<LL, size_t> m;
 
-    Latitude n  = 0;
-    Latitude s  = 0;
-    Longitude e = 0;
-    Longitude w = 0;
+    double n = 0.;
+    double s = 0.;
+    double e = 0.;
+    double w = 0.;
 
     bool first = true;
 
@@ -62,16 +63,14 @@ void Area::apply(const repres::Representation& repres, util::BoundingBox& bbox, 
     for (auto it = points.cbegin(); it; ++it) {
         // a projection can define points that aren't on the Earth's surface (space_view, beyond the visible disc):
         // these are skipped (not finite), the others kept by their index
-        const auto& p = std::get<PointLonLat>(*it);
-        if (!std::isfinite(p.lat()) || !std::isfinite(p.lon())) {
+        const auto point = std::get<PointLonLat>(*it);
+        if (!std::isfinite(point.lat()) || !std::isfinite(point.lon())) {
             continue;
         }
 
-        const PointLatLon point{p};
-
         if (bbox.contains(point)) {
-            const Latitude& lat = point.lat();
-            const Longitude lon = point.lon().normalise(bbox.west());
+            const auto lat = point.lat();
+            const auto lon = util::normalise_longitude(point.lon(), bbox.west());
 
             if (first) {
                 n = s = lat;
