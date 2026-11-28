@@ -40,7 +40,8 @@ const char* WeightCacheTraits::name() {
 
 int WeightCacheTraits::version() {
     // 21: finite element mesh nodes and output points on the input grid's figure
-    return 21;
+    // 22: coordinates compared to PointLonLat::EPS (longitudes were fractions), as of eckit::geo
+    return 22;
 }
 
 
