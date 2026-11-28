@@ -30,6 +30,7 @@
 #include "mir/util/LonLatToXYZ.h"
 #include "mir/util/Reorder.h"
 #include "mir/util/Trace.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::method::fe {
@@ -199,7 +200,7 @@ atlas::Mesh FiniteElement::atlasMesh(util::MIRStatistics& statistics, const repr
         params.meshCellLongestDiagonal_ = true;
     }
 
-    auto msh = caching::InMemoryMeshCache::atlasMesh(statistics, repres.atlasGrid(), params);
+    auto msh = caching::InMemoryMeshCache::atlasMesh(statistics, repres, params);
     if (!params.meshCellLongestDiagonal_) {
         ASSERT(d > 0.);
         msh.metadata().set("cell_longest_diagonal", d);
@@ -324,7 +325,7 @@ void FiniteElement::assemble(util::MIRStatistics& statistics, WeightMatrix& W, c
     const auto nbRealPts =
         inNodes.metadata().has("NbRealPts") ? inNodes.metadata().get<size_t>("NbRealPts") : nbInputPoints;
 
-    // output points on the figure of the input mesh
+    // output points on the figure of the input mesh nodes
     const util::LonLatToXYZ point3(in.canonicalGrid().figure(), poleDisplacement(out));
 
     // some statistics
