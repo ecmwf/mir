@@ -28,7 +28,7 @@ using util::Increments;
 CASE("LatLon: bounds near a grid point (MIR-351)") {
     const Increments one(1, 1);
 
-    auto nj = [](BoundingBox bbox, const Increments& inc, const PointLatLon& reference) {
+    auto nj = [](BoundingBox bbox, const Increments& inc, const PointLonLat& reference) {
         size_t ni = 0;
         size_t nj = 0;
         LatLon::correctBoundingBox(bbox, ni, nj, inc, reference);
@@ -40,7 +40,7 @@ CASE("LatLon: bounds near a grid point (MIR-351)") {
         // latitudes of 30/128 degree, half an increment off the equator (+-80.0390625), encoded to the microdegree
         // (truncated inwards)
         const Increments inc(360. / 1536., 30. / 128.);
-        const PointLatLon reference(-80.039062, 0);
+        const PointLonLat reference(0, -80.039062);
 
         EXPECT_EQUAL(nj({80.039062, 0, -80.039062, 359.765625}, inc, reference), 684);
 
@@ -48,7 +48,7 @@ CASE("LatLon: bounds near a grid point (MIR-351)") {
         EXPECT_EQUAL(nj({80.039, 0, -80.039062, 359.765625}, inc, reference), 683);
 
         // within, exactly at and beyond the precision (two microdegrees) of a grid point
-        const PointLatLon zero(0, 0);
+        const PointLonLat zero(0, 0);
         EXPECT_EQUAL(nj({11, 0, 10.000001, 359}, one, zero), 2);
         EXPECT_EQUAL(nj({11, 0, 10.000002, 359}, one, zero), 2);
         EXPECT_EQUAL(nj({11, 0, 10.000003, 359}, one, zero), 1);
@@ -62,12 +62,12 @@ CASE("LatLon: bounds near a grid point (MIR-351)") {
     SECTION("correctBoundingBox, globaliseBoundingBox: not beyond the poles") {
         // latitudes -90.0000003, -89.666667, ... 89.9999997
         const Increments third(1. / 3., 1. / 3.);
-        EXPECT_EQUAL(nj({90, 0, -90, 359}, third, PointLatLon(0.333333, 0)), 540);
+        EXPECT_EQUAL(nj({90, 0, -90, 359}, third, PointLonLat(0, 0.333333)), 540);
 
-        const std::vector<PointLatLon> references{
-            PointLatLon(0.000001, 0),
-            PointLatLon(-0.000001, 0),
-            PointLatLon(-89.999999, 0),
+        const std::vector<PointLonLat> references{
+            PointLonLat(0, 0.000001),
+            PointLonLat(0, -0.000001),
+            PointLonLat(0, -89.999999),
         };
         for (const auto& reference : references) {
             EXPECT_EQUAL(nj({90, 0, -90, 359}, one, reference), 180);
@@ -128,14 +128,14 @@ CASE("LatLon::globaliseBoundingBox") {
             PointLatLon reference(test.area.south(), test.area.west());
 
             BoundingBox global(test.area);
-            LatLon::globaliseBoundingBox(global, test.increments, reference);
+            LatLon::globaliseBoundingBox(global, test.increments, reference.lonlat());
 
             EXPECT(same(global.north(), test.global.north(), 1e-6));
             EXPECT(same(global.west(), test.global.west(), 1e-6));
             EXPECT(same(global.south(), test.global.south(), 1e-6));
             EXPECT(same(global.east(), test.global.east(), 1e-6));
 
-            RepresentationHandle repres(new RegularLL(test.increments, global, reference));
+            RepresentationHandle repres(new RegularLL(test.increments, global, reference.lonlat()));
             const auto& ll = dynamic_cast<const RegularLL&>(*repres);
 
             EXPECT_EQUAL(ll.Ni(), test.Ni);
