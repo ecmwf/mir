@@ -9,9 +9,18 @@
 #include <cstddef>
 #include <limits>
 #include <ostream>
+#include <type_traits>
 
 
 namespace mir::stats::detail {
+
+
+template <typename T>
+struct is_complex : std::false_type {};
+
+
+template <typename T>
+struct is_complex<std::complex<T>> : std::true_type {};
 
 
 /**
@@ -52,7 +61,20 @@ public:
     T centralMoment3() const { return count_ < 1 ? T(0) : T(M3_) / T(count_); }
     T centralMoment4() const { return count_ < 1 ? T(0) : T(M4_) / T(count_); }
 
-    T mean() const { return count_ < 1 ? std::numeric_limits<T>::quiet_NaN() : M1_; }
+    T mean() const {
+        if (count_ > 0) {
+            return M1_;
+        }
+
+        // std::numeric_limits has no std::complex specialisation (its quiet_NaN would be zero)
+        if constexpr (is_complex<T>::value) {
+            constexpr auto nan = std::numeric_limits<typename T::value_type>::quiet_NaN();
+            return {nan, nan};
+        }
+        else {
+            return std::numeric_limits<T>::quiet_NaN();
+        }
+    }
     T variance() const { return count_ < 2 ? T(0) : T(M2_) / T(count_ - 1); }
     T skewness() const { return count_ < 2 ? T(0) : T(M3_) * std::sqrt(T(count_)) / std::pow(M2_, 1.5); }
     T kurtosis() const { return count_ < 2 ? T(0) : T(M4_) * T(count_) / T(M2_ * M2_) - 3.; }
