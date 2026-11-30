@@ -119,3 +119,7 @@ python-version = "3.14"
 
 # [[matrix.build-hpc.include]]
 # options = ""
+
+[[trigger-downstream]]
+repo = "ecmwf/multio pgen"
+ref = "develop"
