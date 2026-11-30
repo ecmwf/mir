@@ -121,5 +121,9 @@ python-version = "3.14"
 # options = ""
 
 [[trigger-downstream]]
-repo = "ecmwf/multio pgen"
+repo = "ecmwf/multio"
+ref = "develop"
+
+[[trigger-downstream]]
+repo = "ecmwf/pgen"
 ref = "develop"
