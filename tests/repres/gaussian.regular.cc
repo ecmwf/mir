@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <memory>
 #include <numeric>
+#include <vector>
 
 #include "eckit/testing/Test.h"
+#include "eckit/types/FloatCompare.h"
 
 #include "mir/data/MIRField.h"
 #include "mir/repres/gauss/Gaussian.h"
@@ -70,11 +72,11 @@ CASE("Regular Gaussian grid") {
 
         RepresentationHandle north(new RegularGG(4, {88, 0, 85, 90}));
         EXPECT_EQUAL(north->numberOfPoints(), 5);
-        EXPECT(north->boundingBox().north() == Latitude(lats.front()));
+        EXPECT(eckit::types::is_approximately_equal(north->boundingBox().north(), lats.front(), PointLonLat::EPS));
 
         RepresentationHandle south(new RegularGG(4, {-85, 0, -88, 90}));
         EXPECT_EQUAL(south->numberOfPoints(), 5);
-        EXPECT(south->boundingBox().south() == Latitude(lats.back()));
+        EXPECT(eckit::types::is_approximately_equal(south->boundingBox().south(), lats.back(), PointLonLat::EPS));
     }
 
 
@@ -83,17 +85,41 @@ CASE("Regular Gaussian grid") {
         const auto extended = global->extendBoundingBox(bbox);
 
         EXPECT(extended.contains(bbox));
-        EXPECT(extended == BoundingBox(lats[3], 0, lats[4], 67.5));
+        EXPECT(extended == BoundingBox(lats[3], 22.5, lats[4], 67.5));
 
         // beyond the Gaussian latitudes (unchanged)
         const auto polar = global->extendBoundingBox({89, 30, -89, 50});
-        EXPECT(polar.north() == Latitude(89));
-        EXPECT(polar.south() == Latitude(-89));
+        EXPECT(eckit::types::is_approximately_equal(polar.north(), 89., PointLonLat::EPS));
+        EXPECT(eckit::types::is_approximately_equal(polar.south(), -89., PointLonLat::EPS));
 
         // almost the globe West-East
         const auto wide = global->extendBoundingBox({10, 1, -10, 350});
-        EXPECT(wide.west() == Longitude::GREENWICH);
-        EXPECT(wide.east() == Longitude::GLOBE);
+        EXPECT(eckit::types::is_approximately_equal(wide.west(), 0., PointLonLat::EPS));
+        EXPECT(eckit::types::is_approximately_equal(wide.east(), LONGITUDE_GLOBE, PointLonLat::EPS));
+    }
+
+
+    SECTION("extendBoundingBox (one more longitude each way, whichever the longitudes' sign)") {
+        // West/East (increment 22.5) off and on the grid longitudes, positive and negative
+        struct test_t {
+            double west;
+            double east;
+            double w;
+            double e;
+        };
+
+        const std::vector<test_t> tests{
+            {30., 50., 22.5, 67.5},   {45., 90., 22.5, 112.5}, {-30., -10., -45., 0.},
+            {-45., -22.5, -67.5, 0.}, {-30., 50., -45., 67.5}, {45. + 1e-12, 90. - 1e-12, 22.5, 112.5},
+        };
+        for (const auto& test : tests) {
+            const BoundingBox bbox(10, test.west, -10, test.east);
+            const auto extended = global->extendBoundingBox(bbox);
+
+            EXPECT(extended.contains(bbox));
+            EXPECT(eckit::types::is_approximately_equal(extended.west(), test.w, PointLonLat::EPS));
+            EXPECT(eckit::types::is_approximately_equal(extended.east(), test.e, PointLonLat::EPS));
+        }
     }
 
 
@@ -172,7 +198,7 @@ CASE("Regular Gaussian grid: globalise (the points, then a global grid's points 
         size_t inside      = 0;
         const auto& points = global->canonicalGridUnrotated();
         for (auto it = points.cbegin(); it; ++it) {
-            if (dom.contains(PointLatLon{std::get<PointLonLat>(*it)})) {
+            if (dom.contains(std::get<PointLonLat>(*it))) {
                 EXPECT(it.index() < n);
                 ++inside;
             }
