@@ -14,8 +14,10 @@
 #include "eckit/geo/Grid.h"
 #include "eckit/geo/Search.h"
 #include "eckit/log/JSON.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
+#include "mir/param/DefaultParametrisation.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
@@ -42,12 +44,18 @@ struct Biplet : std::pair<size_t, size_t> {
 }  // namespace
 
 
-VoronoiMethod::VoronoiMethod(const param::MIRParametrisation& param) : MethodWeighted(param), pick_(1) {}
+VoronoiMethod::VoronoiMethod(const param::MIRParametrisation& param) :
+    MethodWeighted(param),
+    distanceTolerance_(param::DefaultParametrisation::instance().get_value<double>("distance-tolerance", param)) {
+    ASSERT(distanceTolerance_ >= 0.);
+}
 
 
 bool VoronoiMethod::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const VoronoiMethod*>(&other);
-    return (o != nullptr) && type() == o->type() && MethodWeighted::sameAs(*o);
+    return (o != nullptr) && type() == o->type() &&
+           eckit::types::is_approximately_equal(distanceTolerance_, o->distanceTolerance_) &&
+           MethodWeighted::sameAs(*o);
 }
 
 
@@ -80,7 +88,6 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
     {
         trace::ProgressTimer progress("assemble: input-based assign", Nin, {"point"});
 
-        eckit::geo::Search::Neighbours closest;
         const auto& points = in.canonicalGrid();
         for (auto it = points.cbegin(); it; ++it) {
             if (++progress) {
@@ -88,8 +95,7 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
             }
 
             // lookup
-            pick_.pick(*tree, to_out(std::get<PointLonLat>(*it)), closest);
-            for (auto& c : closest) {
+            for (const auto& c : tree->search_knn_stable(to_out(std::get<PointLonLat>(*it)), 1, distanceTolerance_)) {
                 auto i = c.index;
                 biplets.emplace(i, it.index());
                 assigned[i] = true;
@@ -112,7 +118,6 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
         {
             trace::ProgressTimer progress("assemble: output-based assign", Nout - Nassigned, {"point"});
 
-            eckit::geo::Search::Neighbours closest;
             const auto& points = out.canonicalGrid();
             for (auto it = points.cbegin(); it; ++it) {
                 auto i = it.index();
@@ -125,8 +130,8 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
                 }
 
                 // lookup
-                pick_.pick(*tree, to_in(std::get<PointLonLat>(*it)), closest);
-                for (auto& c : closest) {
+                for (const auto& c :
+                     tree->search_knn_stable(to_in(std::get<PointLonLat>(*it)), 1, distanceTolerance_)) {
                     auto j = c.index;
                     biplets.emplace(i, j);  // won't insert biplet if existing
                 }
@@ -152,8 +157,14 @@ void VoronoiMethod::hash(eckit::MD5& md5) const {
 }
 
 
+void VoronoiMethod::json(eckit::JSON& j) const {
+    MethodWeighted::json(j);
+    param::DefaultParametrisation::instance().json(j, "distance-tolerance", distanceTolerance_);
+}
+
+
 void VoronoiMethod::print(std::ostream& out) const {
-    out << "VoronoiMethod[type=" << type() << ",";
+    out << "VoronoiMethod[type=" << type() << ",distanceTolerance=" << distanceTolerance_ << ",";
     MethodWeighted::print(out);
     out << "]";
 }
