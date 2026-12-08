@@ -10,7 +10,6 @@
 #include "eckit/log/JSON.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/repres/sh/SphericalHarmonics.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/Trace.h"
@@ -42,62 +41,29 @@ void InvtransScalar::sh2grid(data::MIRField& field, const ShToGridded::atlas_tra
     size_t F = field.dimensions();
     ASSERT(F > 0);
 
-
-    // set input working area (avoid copies for one field only)
-    MIRValuesVector input;
-    if (F > 1) {
-        trace::Timer timer("InvtransScalar: interlacing spectra");
-
-        auto T = size_t(trans.truncation());
-        ASSERT(T > 0);
-
-        auto N = repres::sh::SphericalHarmonics::number_of_complex_coefficients(T);
-        ASSERT(N > 0);
-
-        input.resize(F * N * 2);
-
-        for (size_t f = 0; f < F; ++f) {
-            repres::sh::SphericalHarmonics::interlace_spectra(input, field.values(f), T, N, f, F);
-            field.direct(f).clear();
-        }
-    }
-    else {
-        input.swap(field.direct(0));
-    }
-
-
-    // set output working area
     auto Ngp = size_t(trans.grid().size());
     ASSERT(Ngp > 0);
 
-    MIRValuesVector output(F * Ngp);
+
+    // fields held separately, one pointer each: the spectra are read in place, the results written into their vectors
+    std::vector<MIRValuesVector> output(F, MIRValuesVector(Ngp));
+    std::vector<const double*> spectra(F);
+    std::vector<double*> gp(F);
+    for (size_t f = 0; f < F; ++f) {
+        spectra[f] = field.values(f).data();
+        gp[f]      = output[f].data();
+    }
 
 
     // inverse transform
     {
         trace::Timer timer("InvtransScalar: invtrans");
-        trans.invtrans(int(F), input.data(), output.data(), config);
-
-        input.clear();
+        trans.invtrans(int(F), spectra.data(), gp.data(), config);
     }
 
 
-    // set field values (again, avoid copies for one field only)
-    if (F > 1) {
-        trace::Timer timer("InvtransScalar: copying grid-point values");
-
-        MIRValuesVector values;
-        auto here = output.cbegin();
-        auto ngp  = MIRValuesVector::difference_type(Ngp);
-
-        for (size_t f = 0; f < F; ++f, here += ngp) {
-            values.assign(here, here + ngp);
-
-            field.update(values, f);
-        }
-    }
-    else {
-        field.update(output, 0);
+    for (size_t f = 0; f < F; ++f) {
+        field.update(output[f], f);
     }
 }
 
