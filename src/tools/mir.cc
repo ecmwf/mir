@@ -75,8 +75,8 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<util::SpectralOrderFactory>(
             "spectral-order", "Spectral/gridded transform order of accuracy)"));
         options_.push_back(new SimpleOption<bool>("atlas-trans-flt", "Atlas/Trans Fast Legendre Transform"));
-        options_.push_back(new SimpleOption<std::string>("atlas-trans-type",
-                                                         "Atlas/Trans spectral transforms type (default 'local')"));
+        options_.push_back(
+            new SimpleOption<std::string>("atlas-trans-type", "Atlas/Trans spectral transforms type (default 'mp')"));
         options_.push_back(new SimpleOption<std::string>(
             "atlas-trans-precision",
             "Atlas/Trans working precision of structured grids (Legendre polynomials and products, FFTs), fp64 "
@@ -92,6 +92,10 @@ struct MIR : MIRTool {
         options_.push_back(new SimpleOption<std::string>(
             "atlas-trans-pole-winds",
             "Atlas/Trans winds on pole rows, analytical (default) or shifted, as type 'local' (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-legendre",
+            "Atlas/Trans Legendre polynomials, on-the-fly (default, no Legendre cache) or table (cached, as "
+            "legendre-loader) (type 'mp' only)"));
 
         //==============================================
         options_.push_back(new Separator("Interpolation"));
