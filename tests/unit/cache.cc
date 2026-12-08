@@ -80,6 +80,7 @@ CASE("Legendre coefficients (T10 to O9) loaded once") {
     api::MIRJob job;
     job.set("grid", "O9");
     job.set("intgrid", "none");
+    job.set("atlas-trans-legendre", "table");  // on the fly (the default) has no cache
 
     execute(job, meta, std::vector<double>(11 * 12, 0.));
     EXPECT_EQUAL(legendre_loads(), 1);
