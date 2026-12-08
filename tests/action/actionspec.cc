@@ -161,7 +161,7 @@ CASE("Action spec, (some) options") {
          R"({"type":"maximum"}},"grid":"O32"})"},
         {"{type: interpolate.grid2namedgrid, grid: O32, interpolation: k-nearest, nearest_method: distance, "
          "distance_weighting: cressman, distance: 1000}",
-         R"({"type":"interpolate.grid2namedgrid","interpolation":"k-nearest","distance":1000,"distance-weighting":)"
+         R"({"type":"interpolate.grid2namedgrid","interpolation":"k-nearest","distance":1000,"distance-tolerance":1,"distance-weighting":)"
          R"("cressman","lsm-weight-adjustment":0.2,"nearest-method":"distance","non-linear":)"
          R"(["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":)"
          R"({"type":"multiply"},"grid":"O32"})"},
