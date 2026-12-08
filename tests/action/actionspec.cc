@@ -166,9 +166,9 @@ CASE("Action spec, (some) options") {
          R"(["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":)"
          R"({"type":"multiply"},"grid":"O32"})"},
         {"{type: transform.sh-scalar-to-regular-gg, regular: 32, atlas_trans_flt: true}",
-         R"({"type":"transform.sh-scalar-to-regular-gg","atlas-trans-flt":true,"atlas-trans-type":"local","invtrans":"scalar",)"
+         R"({"type":"transform.sh-scalar-to-regular-gg","atlas-trans-flt":true,"atlas-trans-type":"mp","invtrans":"scalar",)"
          R"("regular":32})"},
-        {"{type: transform.sh-vod-to-UV}", R"({"type":"transform.sh-vod-to-UV","atlas-trans-type":"local"})"},
+        {"{type: transform.sh-vod-to-UV}", R"({"type":"transform.sh-vod-to-UV","atlas-trans-type":"mp"})"},
         {"{type: filter.mask-input-lsm, mask_input_lsm_value: 1}",
          R"({"type":"filter.mask-input-lsm","mask-input-lsm-value":1})"},
     };

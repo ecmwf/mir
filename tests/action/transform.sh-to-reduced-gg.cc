@@ -67,7 +67,7 @@ CASE("transform.sh-*-to-reduced-gg, properties") {
     auto b = make("{type: transform.sh-vod-to-uv-reduced-gg, reduced: 16}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToReducedGG");
-    EXPECT(contains(str(*a), "ShToReducedGG[type=local") && contains(str(*a), ",N=16]"));
+    EXPECT(contains(str(*a), "ShToReducedGG[type=mp") && contains(str(*a), ",N=16]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
 
     const std::vector<const action::Action*> actions{a.get(), b.get()};

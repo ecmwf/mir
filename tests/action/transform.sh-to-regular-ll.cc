@@ -75,7 +75,7 @@ CASE("transform.sh-*-to-regular-ll, atlas/trans options") {
     SECTION("defaults") {
         auto json = make(spec + "}")->json_str(false);
 
-        EXPECT(contains(json, R"("atlas-trans-type":"local")"));
+        EXPECT(contains(json, R"("atlas-trans-type":"mp")"));
         EXPECT(contains(json, R"("atlas-trans-flt":false)"));
         EXPECT(contains(json, R"("invtrans":"scalar")"));
         EXPECT(contains(make("{type: transform.sh-vod-to-uv-regular-ll, grid: [30, 30]}")->json_str(false),
@@ -83,7 +83,7 @@ CASE("transform.sh-*-to-regular-ll, atlas/trans options") {
     }
 
     SECTION("type") {
-        EXPECT(*make(spec + "}") == *make(spec + ", atlas_trans_type: local}"));
+        EXPECT(*make(spec + "}") == *make(spec + ", atlas_trans_type: mp}"));
         EXPECT_THROWS(make(spec + ", atlas_trans_type: unknown}"));
     }
 
@@ -193,7 +193,7 @@ CASE("transform.sh-*-to-regular-ll, properties") {
     std::ostringstream str;
     str << *a << *b;
 
-    EXPECT(contains(str.str(), "ShToRegularLL[type=local,cropping=none"));
+    EXPECT(contains(str.str(), "ShToRegularLL[type=mp,cropping=none"));
     EXPECT(contains(str.str(), "invtrans=<scalar>"));
     EXPECT(contains(str.str(), "invtrans=<vod2uv>"));
 

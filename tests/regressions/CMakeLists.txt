@@ -107,8 +107,8 @@ set(TESTS
     rotated_ll_to_reduced_gg.linear-edition.test
     rotated_ll_to_rotated_ll.nn.test
     sh_to_healpix.intgrid-vod2uv.001.fail.test
-    sh_to_healpix.intgrid-vod2uv.002.fail.test
-    sh_to_healpix.intgrid.001.fail.test
+    sh_to_healpix.intgrid-vod2uv.002.test
+    sh_to_healpix.intgrid.001.test
     sh_to_healpix.intgrid.002.fail.test
     sh_to_lambert.regrid.test
     sh_to_lambert_azimuthal_equal_area.regrid.test
