@@ -4,8 +4,10 @@
 
 #include "mir/action/transform/ShToGridded.h"
 
+#include <algorithm>
 #include <ostream>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 #include "eckit/log/JSON.h"
@@ -239,6 +241,29 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
     options_.set(atlas::option::type(type));
 
 
+    // Atlas/Trans options as "atlas-trans-<option>" ('_' as '-'), only set if requested (so the options, and their
+    // digest, are otherwise unchanged); each option with whether it requires type 'mp'
+    const std::vector<std::pair<std::string, bool>> transOptions{
+        {"precision", true}, {"matrix_multiply", false}, {"polar_cutoff", true}, {"pole_winds", true}};
+
+    for (const auto& transOption : transOptions) {
+        const auto& option = transOption.first;
+        const auto mpOnly  = transOption.second;
+
+        auto key = "atlas-trans-" + option;
+        std::replace(key.begin(), key.end(), '_', '-');
+
+        if (std::string value; parametrisation().get(key, value)) {
+            if (mpOnly && type != "mp") {
+                std::ostringstream msg;
+                msg << "ShToGridded: Atlas/Trans option '" << key << "' requires type 'mp' (type is '" << type << "')";
+                throw exception::UserError(msg.str());
+            }
+            options_.set(option, value);
+        }
+    }
+
+
     // TODO: MIR-183 let Trans decide the best Legendre transform method
     bool flt = false;
     parametrisation().userParametrisation().get("atlas-trans-flt", flt);
@@ -309,8 +334,9 @@ bool ShToGridded::mergeWithNext(const Action& next) {
         }
     }
 
-    // make use of the area cropping action downstream (no merge)
-    bool canMerge = "local" == options_.getString("type", "?");
+    // make use of the area cropping action downstream (no merge), for the backends supporting it
+    const auto type = options_.getString("type", "?");
+    bool canMerge   = type == "local" || type == "mp";
 
     if (!cropping_ && next.canCrop() && canMerge) {
         const util::BoundingBox& bbox = next.outputBoundingBox();
