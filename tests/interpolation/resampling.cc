@@ -204,8 +204,8 @@ CASE("restructure") {
     SECTION("spec") {
         EXPECT_EQUAL(m->json_str(), "restructure");
 
-        auto other = make("{type: restructure, nclosest: 2}");
-        EXPECT(other->json_str().find(R"("nclosest":2)") != std::string::npos);
+        auto other = make("{type: restructure, distance-tolerance: 2}");
+        EXPECT(other->json_str().find(R"("distance-tolerance":2)") != std::string::npos);
         EXPECT(*make(other->json_str()) == *other);
     }
 }

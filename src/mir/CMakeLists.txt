@@ -356,6 +356,8 @@ list(APPEND mir_srcs
     method/knn/NearestLSM.h
     method/knn/NearestNeighbour.cc
     method/knn/NearestNeighbour.h
+    method/knn/Pick.cc
+    method/knn/Pick.h
     method/knn/distance/ClimateFilter.cc
     method/knn/distance/ClimateFilter.h
     method/knn/distance/Cressman.cc
@@ -380,26 +382,6 @@ list(APPEND mir_srcs
     method/knn/distance/NoDistanceWeighting.h
     method/knn/distance/PseudoLaplace.cc
     method/knn/distance/PseudoLaplace.h
-    method/knn/pick/Distance.cc
-    method/knn/pick/Distance.h
-    method/knn/pick/DistanceAndNClosest.cc
-    method/knn/pick/DistanceAndNClosest.h
-    method/knn/pick/DistanceOrNClosest.cc
-    method/knn/pick/DistanceOrNClosest.h
-    method/knn/pick/LongestElementDiagonalAndNClosest.cc
-    method/knn/pick/LongestElementDiagonalAndNClosest.h
-    method/knn/pick/NClosest.cc
-    method/knn/pick/NClosest.h
-    method/knn/pick/NClosestOrNearest.cc
-    method/knn/pick/NClosestOrNearest.h
-    method/knn/pick/NearestNeighbourWithLowestIndex.cc
-    method/knn/pick/NearestNeighbourWithLowestIndex.h
-    method/knn/pick/Pick.cc
-    method/knn/pick/Pick.h
-    method/knn/pick/Sample.cc
-    method/knn/pick/Sample.h
-    method/knn/pick/SortedSample.cc
-    method/knn/pick/SortedSample.h
     method/nonlinear/Heaviest.cc
     method/nonlinear/Heaviest.h
     method/nonlinear/MissingIfAllMissing.cc

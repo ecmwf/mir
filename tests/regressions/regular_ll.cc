@@ -30,7 +30,7 @@ CASE("to healpix: nn") {
     // MIR-684
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{grid:2/2}}", {{"grid", "{grid:h2}"}, {"interpolation", "nn"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"H2"}},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"H2"}},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"grid":[2,2]},{"grid":"H2"},{"grid":"H2"}])");
 
     EXPECT_EQUAL(get(h, "numberOfDataPoints"), "48");
@@ -159,7 +159,7 @@ CASE("to reduced_gg: nearest-neighbour-area") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}",
         {{"grid", "O32"}, {"interpolation", "nearest-neighbour"}, {"area", "20/-40/-20/40"}},
-        R"([{"type":"interpolate.grid2namedgrid","interpolation":"nearest-neighbour","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"cropping":[20,-40,-20,40],"grid":"O32"},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2namedgrid","interpolation":"nearest-neighbour","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"cropping":[20,-40,-20,40],"grid":"O32"},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"grid":[2,2]},{"area":[18.1389709902393,-40,-18.1389709902393,40],"grid":"O32"},{"area":[18.1389709902393,-40,-18.1389709902393,40],"grid":"O32"}])");
 
     EXPECT_EQUAL(get(h, "gridName"), "O32");
@@ -172,7 +172,7 @@ CASE("to reduced_gg: nn") {
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}",
             {{"grid", "O32"}, {"interpolation", "nn"}, {"edition", "1"}},
-            R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"simple","edition":1}])",
+            R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"simple","edition":1}])",
             R"([{"grid":[2,2]},{"grid":"O32"},{"grid":"O32"}])");
 
         EXPECT_EQUAL(get(h, "gridName"), "O32");
@@ -182,7 +182,7 @@ CASE("to reduced_gg: nn") {
         // input regular_ll.2-2.grib2, as its grid
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}", {{"grid", "O32"}, {"interpolation", "nn"}},
-            R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"ccsds","edition":2}])",
+            R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"ccsds","edition":2}])",
             R"([{"grid":[2,2]},{"grid":"O32"},{"grid":"O32"}])");
 
         EXPECT_EQUAL(get(h, "gridName"), "O32");
@@ -192,7 +192,7 @@ CASE("to reduced_gg: nn") {
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{type:arakawa_c_um,grid:n96,arrangement:T}}",
             {{"grid", "{grid:o96}"}, {"interpolation", "nn"}},
-            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O96"}},{"type":"save","packing":"ccsds","edition":2}])",
+            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O96"}},{"type":"save","packing":"ccsds","edition":2}])",
             R"([{"grid":[1.875,1.25],"order":"i+j+","reference":[0.9375,0.625]},{"grid":"O96"},{"grid":"O96"}])");
 
         EXPECT_EQUAL(get(h, "numberOfDataPoints"), "40320");
@@ -205,7 +205,7 @@ CASE("to reduced_gg: nn") {
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{type:arakawa_c_um,grid:n96,arrangement:V}}",
             {{"grid", "{grid:o96}"}, {"interpolation", "nn"}},
-            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O96"}},{"type":"save","packing":"ccsds","edition":2}])",
+            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O96"}},{"type":"save","packing":"ccsds","edition":2}])",
             R"([{"grid":[1.875,1.25],"order":"i+j+","reference":[0.9375,0]},{"grid":"O96"},{"grid":"O96"}])");
 
         EXPECT_EQUAL(get(h, "numberOfDataPoints"), "40320");
@@ -586,7 +586,7 @@ CASE("to regular_ll: nn") {
         // input regular_ll.2-2.grib2, as its grid
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}", {{"grid", "{grid:3/3}"}, {"interpolation", "nn"}},
-            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[3,3]}},{"type":"save","packing":"ccsds","edition":2}])",
+            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[3,3]}},{"type":"save","packing":"ccsds","edition":2}])",
             R"([{"grid":[2,2]},{"grid":[3,3]},{"grid":[3,3]}])");
 
         EXPECT_EQUAL(get(h, "numberOfDataPoints"), "7320");
@@ -597,7 +597,7 @@ CASE("to regular_ll: nn") {
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}",
             {{"grid", "{grid:5/5,rotation:[-90,360]}"}, {"interpolation", "nn"}, {"edition", "1"}},
-            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[5,5]}},{"type":"save","packing":"simple","edition":1}])",
+            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[5,5]}},{"type":"save","packing":"simple","edition":1}])",
             R"([{"grid":[2,2]},{"grid":[5,5]},{"grid":[5,5]}])");
 
         EXPECT_EQUAL(get(h, "gridType"), "regular_ll");
@@ -614,7 +614,7 @@ CASE("to regular_ll: nn") {
         // MIR-684
         auto h = run(
             "{artificialInput:gridspec,gridSpec:{grid:2/2}}", {{"grid", "{grid:3/3}"}, {"interpolation", "nn"}},
-            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[3,3]}},{"type":"save","packing":"ccsds","edition":2}])",
+            R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[3,3]}},{"type":"save","packing":"ccsds","edition":2}])",
             R"([{"grid":[2,2]},{"grid":[3,3]},{"grid":[3,3]}])");
 
         EXPECT_EQUAL(get(h, "numberOfDataPoints"), "7320");
@@ -680,7 +680,7 @@ CASE("to rotated_ll: nn") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}",
         {{"grid", "{grid:5/5,rotation:[-40,20]}"}, {"interpolation", "nn"}, {"edition", "1"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[5,5],"projection":{"south_pole":[20,-40],"type":"rotation"}}},{"type":"save","packing":"simple","edition":1}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[5,5],"projection":{"south_pole":[20,-40],"type":"rotation"}}},{"type":"save","packing":"simple","edition":1}])",
         R"([{"grid":[2,2]},{"grid":[5,5],"projection":{"south_pole":[20,-40],"type":"rotation"}},{"grid":[5,5],"projection":{"south_pole":[20,-40],"type":"rotation"}}])");
 
     EXPECT_EQUAL(get(h, "gridType"), "rotated_ll");

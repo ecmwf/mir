@@ -5,7 +5,6 @@
 #pragma once
 
 #include "mir/method/MethodWeighted.h"
-#include "mir/method/knn/pick/NClosestOrNearest.h"
 
 
 namespace mir::method::voronoi {
@@ -14,6 +13,9 @@ namespace mir::method::voronoi {
 class VoronoiMethod : public MethodWeighted {
 public:
     explicit VoronoiMethod(const param::MIRParametrisation&);
+
+protected:
+    void json(eckit::JSON&) const override;
 
 private:
     void hash(eckit::MD5&) const override;
@@ -24,7 +26,7 @@ private:
     WeightMatrix::Check validateMatrixWeights() const override;
     int version() const override;
 
-    knn::pick::NClosestOrNearest pick_;
+    const double distanceTolerance_;
 };
 
 

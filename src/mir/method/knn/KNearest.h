@@ -18,10 +18,8 @@ struct KNearest final : KNearestNeighbours {
 private:
     const char* type() const override;
     bool sameAs(const Method&) const override;
-    const pick::Pick& pick() const override;
     const distance::DistanceWeighting& distanceWeighting() const override;
 
-    std::unique_ptr<const pick::Pick> pick_;
     std::unique_ptr<const distance::DistanceWeighting> distanceWeighting_;
 };
 

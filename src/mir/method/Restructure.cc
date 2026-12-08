@@ -19,8 +19,6 @@
 #include "eckit/log/JSON.h"
 #include "eckit/utils/MD5.h"
 
-#include "mir/method/knn/pick/Pick.h"
-#include "mir/param/DefaultParametrisation.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Domain.h"
@@ -38,10 +36,9 @@ namespace mir::method {
 static const std::string RESTRUCTURE{"restructure"};
 
 
-// only the nearest output point is used, so only it is picked (the tolerance as other picks')
+// only the nearest output point is used, so only it is picked (the lowest index of points as near, on any platform)
 Restructure::Restructure(const param::MIRParametrisation& param) :
-    MethodWeighted(param),
-    pick_(1, param::DefaultParametrisation::instance().get_value<double>("distance-tolerance", param)) {}
+    MethodWeighted(param), pick_("nearest-neighbour-with-lowest-index", param) {}
 
 
 void Restructure::hash(eckit::MD5& md5) const {
@@ -97,7 +94,6 @@ void Restructure::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, con
     {
         trace::ProgressTimer progress("Locating", Nc, {"point"});
 
-        eckit::geo::Search::Neighbours closest;
         const auto& points = in.canonicalGrid();
         for (auto it = points.cbegin(); it; ++it) {
             ++progress;
@@ -107,7 +103,7 @@ void Restructure::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, con
                 continue;
             }
 
-            pick_.pick(*tree, point3(p), closest);
+            const auto closest = pick_.pick(*tree, point3(p));
             if (closest.empty()) {
                 continue;
             }
@@ -151,7 +147,7 @@ bool Restructure::sameAs(const Method& other) const {
 
 void Restructure::json(eckit::JSON& j) const {
     MethodWeighted::json(j);
-    static_cast<const knn::pick::Pick&>(pick_).json(j);
+    pick_.json(j);
 }
 
 

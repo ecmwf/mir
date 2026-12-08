@@ -14,7 +14,7 @@
 #include "eckit/testing/Test.h"
 #include "eckit/utils/MD5.h"
 
-#include "mir/method/knn/pick/Pick.h"
+#include "mir/method/knn/Pick.h"
 #include "mir/param/SimpleParametrisation.h"
 #include "mir/util/LonLatToXYZ.h"
 #include "mir/util/Search.h"
@@ -25,10 +25,8 @@
 namespace mir::interpolation::tests {
 
 
-using method::knn::pick::Pick;
-using method::knn::pick::PickFactory;
+using method::knn::Pick;
 
-using P         = std::unique_ptr<const Pick>;
 using Neighbors = eckit::geo::Search::Neighbours;
 using Indices   = std::set<size_t>;
 
@@ -64,6 +62,15 @@ Indices payloads(const Neighbors& closest) {
 }
 
 
+std::vector<size_t> ordered(const Neighbors& closest) {
+    std::vector<size_t> idx;
+    for (const auto& c : closest) {
+        idx.push_back(c.index);
+    }
+    return idx;
+}
+
+
 struct Picker {
     explicit Picker(const std::string& gridspec = GRID_3X3) : repres(representation(gridspec)) {
         param.set("point-search-trees", "memory");
@@ -71,12 +78,7 @@ struct Picker {
     }
 
     Neighbors pick(const std::string& name, double lat, double lon) {
-        P p(PickFactory::build(name, param));
-        p->distance(*repres);
-
-        Neighbors closest;
-        p->pick(*tree, point3(lat, lon), closest);
-        return closest;
+        return Pick(name, param).for_input(*repres).pick(*tree, point3(lat, lon));
     }
 
     param::SimpleParametrisation param;
@@ -98,21 +100,27 @@ CASE("neighbour picking methods") {
 
     SECTION("nearest-neighbour-with-lowest-index") {
         Picker picker;
+        const std::string name = "nearest-neighbour-with-lowest-index";
 
-        picker.param.set("nclosest", 1L);
-        EXPECT(payloads(picker.pick("nearest-neighbour-with-lowest-index", 1., 1.)) == Indices({3}));
+        EXPECT(ordered(picker.pick(name, 1., 1.)) == std::vector<size_t>({3}));
 
-        // equidistant points 3 and 4, the lowest index is picked
-        picker.param.set("nclosest", 4L);
-        EXPECT(payloads(picker.pick("nearest-neighbour-with-lowest-index", 0., 5.)) == Indices({3}));
-        EXPECT(payloads(picker.pick("nearest-neighbour-with-lowest-index", 0., 6.)) == Indices({4}));
+        // as near points 3 and 4 (equidistant, or 0.2m apart), the lowest index, whatever nclosest
+        const std::vector<long> nclosest{1, 4};
+        for (auto n : nclosest) {
+            picker.param.set("nclosest", n);
+            EXPECT(ordered(picker.pick(name, 0., 5.)) == std::vector<size_t>({3}));
+            EXPECT(ordered(picker.pick(name, 0., 5.000001)) == std::vector<size_t>({3}));
+            EXPECT(ordered(picker.pick(name, 0., 6.)) == std::vector<size_t>({4}));
+        }
 
-        // comparison, by nclosest
-        P a(PickFactory::build("nearest-neighbour-with-lowest-index", picker.param));
-        EXPECT(a->sameAs(*P(PickFactory::build("nearest-neighbour-with-lowest-index", picker.param))));
+        // comparison, by distance-tolerance (not nclosest)
+        const Pick a(name, picker.param);
+        picker.param.set("nclosest", 2L);
+        EXPECT(a.sameAs(Pick(name, picker.param)));
 
-        picker.param.set("nclosest", 1L);
-        EXPECT_NOT(a->sameAs(*P(PickFactory::build("nearest-neighbour-with-lowest-index", picker.param))));
+        picker.param.set("distance-tolerance", 0.);
+        EXPECT_NOT(a.sameAs(Pick(name, picker.param)));
+        EXPECT(ordered(picker.pick(name, 0., 5.000001)) == std::vector<size_t>({4}));
     }
 
 
@@ -180,23 +188,25 @@ CASE("neighbour picking methods") {
             return PointXYZ::distance2(a.point, p) < PointXYZ::distance2(b.point, p);
         }));
 
-        // comparison, by nclosest and distance
-        P x(PickFactory::build("sample", picker.param));
-        EXPECT(x->sameAs(*P(PickFactory::build("sample", picker.param))));
-
+        // the same sample of the same neighbours, whatever their order
         picker.param.set("nclosest", 2L);
-        EXPECT_NOT(x->sameAs(*P(PickFactory::build("sample", picker.param))));
+        const auto a = picker.pick("sample", 0., 0.);
+        EXPECT(picker.pick("sample", 0., 0.) == a);
+
+        // comparison, by nclosest and distance
+        const Pick x("sample", picker.param);
+        EXPECT(x.sameAs(Pick("sample", picker.param)));
+
         picker.param.set("nclosest", 3L);
+        EXPECT_NOT(x.sameAs(Pick("sample", picker.param)));
 
         // comparison, by the sample
-        P a(PickFactory::build("sorted-sample", picker.param));
-        P b(PickFactory::build("sorted-sample", picker.param));
-        P s(PickFactory::build("sample", picker.param));
-        EXPECT(a->sameAs(*b));
-        EXPECT_NOT(a->sameAs(*s));
+        const Pick s("sorted-sample", picker.param);
+        EXPECT(s.sameAs(Pick("sorted-sample", picker.param)));
+        EXPECT_NOT(s.sameAs(Pick("sample", picker.param)));
 
         picker.param.set("distance", 2. * RADIUS_NEIGHBOURS);
-        EXPECT_NOT(a->sameAs(*P(PickFactory::build("sorted-sample", picker.param))));
+        EXPECT_NOT(s.sameAs(Pick("sorted-sample", picker.param)));
     }
 
 
@@ -212,6 +222,10 @@ CASE("neighbour picking methods") {
 
             picker.param.set("nclosest", 4L);
             EXPECT(payloads(picker.pick(name, 1., 1.)) == Indices({0, 3, 4, 6}));
+
+            // as near as the kth: all of them, by index (3 and 4, then 0, 1, 6 and 7)
+            picker.param.set("nclosest", 3L);
+            EXPECT(ordered(picker.pick(name, 0., 5.)) == std::vector<size_t>({3, 4, 0, 1, 6, 7}));
         }
 
         // coincident points (the pole)
@@ -225,17 +239,14 @@ CASE("neighbour picking methods") {
         Picker picker;
         picker.param.set("nclosest", 2L);
 
-        P p(PickFactory::build("longest-element-diagonal-and-nclosest", picker.param));
-        EXPECT_EQUAL(p->n(), 2);
-        p->distance(*picker.repres);
+        const Pick p("longest-element-diagonal-and-nclosest", picker.param);
+        EXPECT_EQUAL(p.n(), 2);
+        EXPECT_THROWS_AS(p.pick(*picker.tree, point3(0., 0.)), eckit::AssertionFailed);  // not of the input
 
-        // the search switches between radius and nclosest, giving the same
-        for (size_t i = 0; i < 3; ++i) {
-            Neighbors closest;
-            p->pick(*picker.tree, point3(0., 0.), closest);
-            EXPECT(closest.size() <= 2);
-            EXPECT(payloads(closest).count(3) == 1);
-        }
+        // nclosest within the longest element diagonal
+        auto closest = p.for_input(*picker.repres).pick(*picker.tree, point3(0., 0.));
+        EXPECT(closest.size() == 2);
+        EXPECT_EQUAL(closest.front().index, 3);
     }
 
 
@@ -259,14 +270,18 @@ CASE("neighbour picking methods") {
                  {"sorted-sample", 3},
                  {"nclosest-or-nearest", 3},
              }) {
-            EXPECT_EQUAL(P(PickFactory::build(test.name, param))->n(), test.n);
+            EXPECT_EQUAL(Pick(test.name, param).n(), test.n);
         }
     }
 
 
     SECTION("unknown") {
         param::SimpleParametrisation param;
-        EXPECT_THROWS_AS(P(PickFactory::build("unknown", param)), exception::SeriousBug);
+        EXPECT_THROWS_AS(Pick("unknown", param), exception::SeriousBug);
+
+        std::ostringstream list;
+        Pick::list(list);
+        EXPECT(list.str().find("nclosest-or-nearest") != std::string::npos);
     }
 }
 
@@ -278,12 +293,14 @@ CASE("neighbour picking methods, as method options") {
          std::vector<std::string>{"nclosest", "nearest-neighbour-with-lowest-index", "distance",
                                   "distance-and-nclosest", "distance-or-nclosest", "sample", "sorted-sample",
                                   "nclosest-or-nearest", "longest-element-diagonal-and-nclosest"}) {
-        const std::string spec = "{type: k-nearest, nearest-method: " + name + ", nclosest: 3, distance: 1000}";
+        const std::string spec =
+            "{type: k-nearest, nearest-method: " + name + ", nclosest: 3, distance: 1000, distance-tolerance: 0.5}";
 
         auto m = make(spec);
         EXPECT(m->json_str().find(R"("nearest-method":")" + name + "\"") != std::string::npos);
         EXPECT(m->json_str().find(R"("nclosest":3)") != std::string::npos ||
-               m->json_str().find(R"("distance":1000)") != std::string::npos);
+               m->json_str().find(R"("distance":1000)") != std::string::npos ||
+               m->json_str().find(R"("distance-tolerance":0.5)") != std::string::npos);
 
         // the spec builds the same method
         EXPECT(*make(m->json_str()) == *m);
@@ -294,7 +311,8 @@ CASE("neighbour picking methods, as method options") {
 
         EXPECT(m->sameAs(*make(spec)));
 
-        auto other = make("{type: k-nearest, nearest-method: " + name + ", nclosest: 2, distance: 2000}");
+        auto other =
+            make("{type: k-nearest, nearest-method: " + name + ", nclosest: 2, distance: 2000, distance-tolerance: 2}");
         EXPECT_NOT(m->sameAs(*other));
 
         // the hash differs by neighbour picking method
