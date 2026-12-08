@@ -10,7 +10,6 @@
 #include "eckit/log/JSON.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/repres/sh/SphericalHarmonics.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/Trace.h"
@@ -43,80 +42,38 @@ void InvtransVodTouv::sh2grid(data::MIRField& field, const ShToGridded::atlas_tr
     ASSERT(0 < field.dimensions() && field.dimensions() % 2 == 0);
     size_t F = field.dimensions() / 2;
 
-
-    // set input working area (avoid copies for one field pair only)
-    MIRValuesVector input_vo;
-    MIRValuesVector input_d;
-    if (F > 1) {
-        trace::Timer timer("InvtransVodTouv: interlacing spectra");
-
-        auto T = size_t(trans.truncation());
-        ASSERT(T > 0);
-
-        auto N = repres::sh::SphericalHarmonics::number_of_complex_coefficients(T);
-        ASSERT(N > 0);
-
-        input_vo.resize(F * N * 2);
-        input_d.resize(F * N * 2);
-
-        for (size_t f = 0, which = 0; f < F; ++f, which += 2) {
-            repres::sh::SphericalHarmonics::interlace_spectra(input_vo, field.values(which + 0), T, N, f, F);
-            repres::sh::SphericalHarmonics::interlace_spectra(input_d, field.values(which + 1), T, N, f, F);
-
-            field.direct(which + 0).clear();
-            field.direct(which + 1).clear();
-        }
-    }
-    else {
-        input_vo.swap(field.direct(0));
-        input_d.swap(field.direct(1));
-    }
-    ASSERT(input_vo.size() == input_d.size());
-
-
-    // set output working area
     auto Ngp = size_t(trans.grid().size());
     ASSERT(Ngp > 0);
 
-    MIRValuesVector output(F * Ngp * 2);
+
+    // fields held separately, one pointer each: vo/d alternate in the input; the output is u of each pair, then v of
+    // each pair, written into their vectors (saved in alternate order)
+    std::vector<MIRValuesVector> output(2 * F, MIRValuesVector(Ngp));
+    std::vector<const double*> vo(F);
+    std::vector<const double*> d(F);
+    std::vector<double*> gp(2 * F);
+    for (size_t f = 0; f < F; ++f) {
+        vo[f]     = field.values(2 * f + 0).data();
+        d[f]      = field.values(2 * f + 1).data();
+        gp[f]     = output[2 * f + 0].data();
+        gp[F + f] = output[2 * f + 1].data();
+    }
 
 
     // inverse transform
     {
         trace::Timer timer("InvtransVodTouv: invtrans");
-        trans.invtrans(int(F), input_vo.data(), input_d.data(), output.data(), config);
-
-        input_vo.clear();
-        input_d.clear();
+        trans.invtrans(0, nullptr, int(F), vo.data(), d.data(), gp.data(), config);
     }
 
 
-    // set field values (again, avoid copies for one field pair only)
-    {
-        trace::Timer timer("InvtransVodTouv: copying grid-point values");
+    long id_u = 0;
+    long id_v = 0;
+    util::Wind::paramIds(parametrisation, id_u, id_v);
 
-        // u/v are contiguous, they are saved in alternate order
-        long id_u = 0;
-        long id_v = 0;
-        util::Wind::paramIds(parametrisation, id_u, id_v);
-
-        MIRValuesVector values;
-        auto here = output.cbegin();
-        auto ngp  = MIRValuesVector::difference_type(Ngp);
-
-        for (size_t f = 0, which = 0; f < F; ++f, which += 2, here += ngp) {
-            values.assign(here, here + ngp);
-
-            field.update(values, which);
-            field.metadata(which, "paramId", id_u);
-        }
-
-        for (size_t f = 0, which = 1; f < F; ++f, which += 2, here += ngp) {
-            values.assign(here, here + ngp);
-
-            field.update(values, which);
-            field.metadata(which, "paramId", id_v);
-        }
+    for (size_t which = 0; which < 2 * F; ++which) {
+        field.update(output[which], which);
+        field.metadata(which, "paramId", which % 2 == 0 ? id_u : id_v);
     }
 }
 
