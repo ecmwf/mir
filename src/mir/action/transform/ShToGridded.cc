@@ -177,7 +177,12 @@ void ShToGridded::transform(data::MIRField& field, const repres::Representation&
         parametrisation().get("caching", caching);
 
         auto j = trans_cache.find(key);
-        if (j != trans_cache.end()) {
+        if (!legendreTables_) {
+
+            // Legendre polynomials generated on the fly (no tables, so no Legendre cache)
+            trans = atlas_trans_t(grid, domain, truncation, options_);
+        }
+        else if (j != trans_cache.end()) {
 
             ASSERT(j->transCache_);
             trans = atlas_trans_t(j->transCache_, grid, domain, truncation, options_);
@@ -243,8 +248,11 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
 
     // Atlas/Trans options as "atlas-trans-<option>" ('_' as '-'), only set if requested (so the options, and their
     // digest, are otherwise unchanged); each option with whether it requires type 'mp'
-    const std::vector<std::pair<std::string, bool>> transOptions{
-        {"precision", true}, {"matrix_multiply", false}, {"polar_cutoff", true}, {"pole_winds", true}};
+    const std::vector<std::pair<std::string, bool>> transOptions{{"precision", true},
+                                                                 {"matrix_multiply", false},
+                                                                 {"polar_cutoff", true},
+                                                                 {"pole_winds", true},
+                                                                 {"legendre", true}};
 
     for (const auto& transOption : transOptions) {
         const auto& option = transOption.first;
@@ -262,6 +270,11 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
             options_.set(option, value);
         }
     }
+
+
+    // Legendre polynomials: tables (cached) for types other than 'mp', or if requested; 'mp' generates them on the
+    // fly otherwise (its default)
+    legendreTables_ = type != "mp" || options_.getString("legendre", "on-the-fly") == "table";
 
 
     // TODO: MIR-183 let Trans decide the best Legendre transform method

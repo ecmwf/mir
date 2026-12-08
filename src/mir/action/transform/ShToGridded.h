@@ -86,6 +86,7 @@ private:
 
     method::Cropping cropping_;
     atlas_config_t options_;
+    bool legendreTables_ = true;  // Legendre polynomials from tables (cached), or generated on the fly
 
     // -- Methods
 
