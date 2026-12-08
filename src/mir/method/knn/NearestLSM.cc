@@ -14,8 +14,9 @@
 namespace mir::method::knn {
 
 
+// neighbours as near (within tolerance) by index, so the first of the same type is the same on any platform
 NearestLSM::NearestLSM(const param::MIRParametrisation& param) :
-    KNearestNeighbours(param, "nclosest"), distanceWeighting_(param) {}
+    KNearestNeighbours(param, "nclosest-or-nearest"), distanceWeighting_(param) {}
 
 
 void NearestLSM::assemble(util::MIRStatistics& stats, WeightMatrix& W, const repres::Representation& in,
