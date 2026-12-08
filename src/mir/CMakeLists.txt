@@ -374,8 +374,6 @@ list(APPEND mir_srcs
     method/knn/distance/InverseDistanceWeightingSquared.h
     method/knn/distance/NearestLSM.cc
     method/knn/distance/NearestLSM.h
-    method/knn/distance/NearestLSMWithLowestIndex.cc
-    method/knn/distance/NearestLSMWithLowestIndex.h
     method/knn/distance/NearestNeighbour.cc
     method/knn/distance/NearestNeighbour.h
     method/knn/distance/NoDistanceWeighting.cc
