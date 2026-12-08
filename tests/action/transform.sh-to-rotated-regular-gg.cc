@@ -36,7 +36,7 @@ CASE("transform.sh-*-to-rotated-regular-gg, properties") {
     auto b = make("{type: transform.sh-vod-to-uv-rotated-regular-gg, regular: 8, rotation: [-40, 22]}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToRotatedRegularGG");
-    EXPECT(contains(str(*a), "ShToRotatedRegularGG[type=local") && contains(str(*a), ",N=8,rotation="));
+    EXPECT(contains(str(*a), "ShToRotatedRegularGG[type=mp") && contains(str(*a), ",N=8,rotation="));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("regular":8,"rotation":[-40,22])"));
 

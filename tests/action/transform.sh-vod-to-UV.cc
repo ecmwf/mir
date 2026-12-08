@@ -66,12 +66,12 @@ CASE("transform.sh-vod-to-UV, properties") {
     auto a = make("transform.sh-vod-to-UV");
 
     EXPECT_EQUAL(std::string(a->name()), "ShVodToUV");
-    EXPECT_EQUAL(a->json_str(false), R"({"type":"transform.sh-vod-to-UV","atlas-trans-type":"local"})");
+    EXPECT_EQUAL(a->json_str(false), R"({"type":"transform.sh-vod-to-UV","atlas-trans-type":"mp"})");
 
     std::ostringstream str;
     str << *a;
 
-    EXPECT_EQUAL(str.str(), "ShVodToUV[type=local]");
+    EXPECT_EQUAL(str.str(), "ShVodToUV[type=mp]");
 
     std::string name;
 
@@ -79,7 +79,7 @@ CASE("transform.sh-vod-to-UV, properties") {
     EXPECT(!a->isRegridAction());
     EXPECT(!a->canCrop());
 
-    EXPECT(*a == *make("{type: transform.sh-vod-to-UV, atlas_trans_type: local}"));
+    EXPECT(*a == *make("{type: transform.sh-vod-to-UV, atlas_trans_type: mp}"));
     EXPECT(*a != *make("{type: transform.sh-vod-to-uv-regular-ll, grid: [30, 30]}"));
     EXPECT(*a != *make("{type: filter.adjust-winds-scale-cos-latitude}"));
 }

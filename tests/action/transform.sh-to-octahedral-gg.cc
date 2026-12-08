@@ -67,7 +67,7 @@ CASE("transform.sh-*-to-octahedral-gg, properties") {
     auto b = make("{type: transform.sh-vod-to-uv-octahedral-gg, octahedral: 16}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToOctahedralGG");
-    EXPECT(contains(str(*a), "ShToOctahedralGG[type=local") && contains(str(*a), ",N=16]"));
+    EXPECT(contains(str(*a), "ShToOctahedralGG[type=mp") && contains(str(*a), ",N=16]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
 
     const std::vector<const action::Action*> actions{a.get(), b.get()};

@@ -4,6 +4,7 @@
 # default
 _default:
     compare: scalar
+    atlas-trans-type: mp
 
 correlation.covariance:
     _warning: true

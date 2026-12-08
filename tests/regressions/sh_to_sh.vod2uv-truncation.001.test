@@ -4,7 +4,7 @@ param=vo_d,level=1000
 # post-process
 --vod2uv --truncation=1023
 # action-plan
-[{"type":"filter.sh-truncate","truncation":1023},{"type":"transform.sh-vod-to-UV","atlas-trans-type":"local"},{"type":"save"}]
+[{"type":"filter.sh-truncate","truncation":1023},{"type":"transform.sh-vod-to-UV","atlas-trans-type":"mp"},{"type":"save"}]
 # grid-plan
 [{"grid":"T1279"},{"grid":"T1023"},{"grid":"T1023"},{"grid":"T1023"}]
 # grib_get

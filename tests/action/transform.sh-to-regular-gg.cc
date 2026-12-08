@@ -67,7 +67,7 @@ CASE("transform.sh-*-to-regular-gg, properties") {
     auto b = make("{type: transform.sh-vod-to-uv-regular-gg, regular: 16}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToRegularGG");
-    EXPECT(contains(str(*a), "ShToRegularGG[type=local") && contains(str(*a), ",N=16]"));
+    EXPECT(contains(str(*a), "ShToRegularGG[type=mp") && contains(str(*a), ",N=16]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
 
     const std::vector<const action::Action*> actions{a.get(), b.get()};
