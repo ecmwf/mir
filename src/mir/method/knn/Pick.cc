@@ -9,6 +9,7 @@
 #include <ostream>
 #include <random>
 #include <sstream>
+#include <vector>
 
 #include "eckit/log/JSON.h"
 #include "eckit/types/FloatCompare.h"
@@ -95,13 +96,13 @@ const std::map<std::string, method_t>& methods() {
         {"nearest-neighbour-with-lowest-index", {"nearest-neighbour-with-lowest-index", T::NCLOSEST, TOLERANCE}},
         {"nclosest-or-nearest", {"nclosest-or-nearest", T::NCLOSEST_OR_NEAREST, NCLOSEST | TOLERANCE}},
         {"k", {"nclosest-or-nearest", T::NCLOSEST_OR_NEAREST, NCLOSEST | TOLERANCE}},
-        {"distance", {"distance", T::DISTANCE, DISTANCE}},
+        {"distance", {"distance", T::DISTANCE, DISTANCE | TOLERANCE}},
         {"distance-and-nclosest", {"distance-and-nclosest", T::DISTANCE_AND_NCLOSEST, NCLOSEST | DISTANCE | TOLERANCE}},
         {"distance-or-nclosest", {"distance-or-nclosest", T::DISTANCE_OR_NCLOSEST, NCLOSEST | DISTANCE | TOLERANCE}},
         {"longest-element-diagonal-and-nclosest",
          {"longest-element-diagonal-and-nclosest", T::LONGEST_ELEMENT_DIAGONAL_AND_NCLOSEST, NCLOSEST | TOLERANCE}},
-        {"sample", {"sample", T::SAMPLE, NCLOSEST | DISTANCE}},
-        {"sorted-sample", {"sorted-sample", T::SORTED_SAMPLE, NCLOSEST | DISTANCE}},
+        {"sample", {"sample", T::SAMPLE, NCLOSEST | DISTANCE | TOLERANCE}},
+        {"sorted-sample", {"sorted-sample", T::SORTED_SAMPLE, NCLOSEST | DISTANCE | TOLERANCE}},
     };
     return METHODS;
 }
@@ -146,33 +147,46 @@ Pick::Neighbours Pick::pick(const eckit::geo::Search& search, const PointXYZ& p)
             return search.search_knn_stable(p, nclosest_, tolerance_);
 
         case Type::DISTANCE:
-            return search.search_radius(p, distance_);
+            return search.search_radius_stable(p, distance_, tolerance_);
 
         case Type::LONGEST_ELEMENT_DIAGONAL_AND_NCLOSEST:
             ASSERT(distance_ > 0.);  // see for_input()
             [[fallthrough]];
 
         case Type::DISTANCE_AND_NCLOSEST: {
+            // within radius, or as near as it (as search_radius_stable)
             auto v = nearest(search, p, nclosest_, tolerance_);
-            v.erase(std::remove_if(v.begin(), v.end(), [this](const auto& n) { return n.distance > distance_; }),
+            v.erase(std::remove_if(v.begin(), v.end(),
+                                   [this](const auto& n) { return n.distance - distance_ > tolerance_; }),
                     v.end());
             return v;
         }
 
         case Type::DISTANCE_OR_NCLOSEST: {
-            auto v = search.search_radius(p, distance_);
+            auto v = search.search_radius_stable(p, distance_, tolerance_);
             return v.size() >= nclosest_ ? v : nearest(search, p, nclosest_, tolerance_);
         }
 
         case Type::SAMPLE:
-            return sample(search.search_radius(p, distance_), nclosest_);
+            return sample(search.search_radius_stable(p, distance_, tolerance_), nclosest_);
 
         case Type::SORTED_SAMPLE: {
-            auto s = sample(search.search_radius(p, distance_), nclosest_);
-            std::sort(s.begin(), s.end(), [](const auto& a, const auto& b) {
-                return a.distance < b.distance || (a.distance == b.distance && a.index < b.index);
-            });
-            return s;
+            // the sample, in the order searched
+            auto v = search.search_radius_stable(p, distance_, tolerance_);
+            auto s = sample(v, nclosest_);
+
+            std::vector<size_t> sampled;
+            for (const auto& n : s) {
+                sampled.push_back(n.index);
+            }
+            std::sort(sampled.begin(), sampled.end());
+
+            v.erase(std::remove_if(v.begin(), v.end(),
+                                   [&sampled](const auto& n) {
+                                       return !std::binary_search(sampled.begin(), sampled.end(), n.index);
+                                   }),
+                    v.end());
+            return v;
         }
     }
 
