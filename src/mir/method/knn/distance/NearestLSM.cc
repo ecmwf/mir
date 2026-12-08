@@ -75,7 +75,8 @@ void NearestLSM::hash(eckit::MD5& h) const {
 }
 
 
-static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance("nearest-lsm");
+static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance1("nearest-lsm");
+static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance2("nearest-lsm-with-lowest-index");
 
 
 }  // namespace mir::method::knn::distance

@@ -434,13 +434,14 @@ CASE("distance weighting methods, with land-sea masks") {
     }
 
 
-    SECTION("nearest-lsm-with-lowest-index: the closest of the same type, the lowest index if equidistant") {
+    SECTION("nearest-lsm-with-lowest-index: as nearest-lsm, the first in the order searched") {
         EXPECT_EQUAL(pick("nearest-lsm-with-lowest-index", 0, neighbours), 1);
         EXPECT_EQUAL(pick("nearest-lsm-with-lowest-index", 1, neighbours), 3);
         EXPECT_EQUAL(pick("nearest-lsm-with-lowest-index", 0, {neighbours[0], neighbours[3]}), 3);
 
-        const Neighbors equidistant{{{0., 2., 0.}, 1}, {{2., 0., 0.}, 0}, {{1., 0., 0.}, 2}};
-        EXPECT_EQUAL(pick("nearest-lsm-with-lowest-index", 0, equidistant), 0);
+        // as searched (nclosest-or-nearest), points as near (0 and 1) by index
+        const Neighbors searched{{{1., 0., 0.}, 2}, {{2., 0., 0.}, 0}, {{0., 2., 0.}, 1}};
+        EXPECT_EQUAL(pick("nearest-lsm-with-lowest-index", 0, searched), 0);
     }
 
 
@@ -449,48 +450,48 @@ CASE("distance weighting methods, with land-sea masks") {
         D a(DistanceWeightingWithLSMFactory::build("nearest-lsm", param, masks));
         D b(DistanceWeightingWithLSMFactory::build("nearest-lsm-with-lowest-index", param, masks));
 
-        EXPECT(a->sameAs(*a));
-        EXPECT(!a->sameAs(*b));
-        EXPECT(!b->sameAs(*a));
-        EXPECT(b->sameAs(*b));
+        // the same, by either name
+        EXPECT(a->sameAs(*b));
+        EXPECT(b->sameAs(*a));
 
         eckit::MD5 h1;
         eckit::MD5 h2;
         a->hash(h1);
         b->hash(h2);
-        EXPECT(h1.digest() != h2.digest());
+        EXPECT(h1.digest() == h2.digest());
 
         std::ostringstream sa;
         std::ostringstream sb;
         sa << *a;
         sb << *b;
         EXPECT_EQUAL(sa.str(), "NearestLSM[]");
-        EXPECT_EQUAL(sb.str(), "NearestLSMWithLowestIndex[]");
+        EXPECT_EQUAL(sb.str(), "NearestLSM[]");
 
         EXPECT(json(*a).find(R"("nearest-lsm")") != std::string::npos);
-        EXPECT(json(*b).find(R"("nearest-lsm-with-lowest-index")") != std::string::npos);
+        EXPECT(json(*b).find(R"("nearest-lsm")") != std::string::npos);
     }
 
 
     SECTION("the (land-sea mask independent) weighting") {
-        DistanceWeightingWithLSM a(param);  // default: nearest-lsm-with-lowest-index
+        DistanceWeightingWithLSM a(param);  // default: nearest-lsm
 
-        param.set("distance-weighting-with-lsm", "nearest-lsm");
+        param.set("distance-weighting-with-lsm", "nearest-lsm-with-lowest-index");
         DistanceWeightingWithLSM b(param);
 
+        // the same, by either name
         const DistanceWeighting& x = a;
         const DistanceWeighting& y = b;
         EXPECT(x.sameAs(x));
-        EXPECT(!x.sameAs(y));
+        EXPECT(x.sameAs(y));
 
         std::ostringstream str;
-        str << x;
-        EXPECT_EQUAL(str.str(), "DistanceWeightingWithLSM[method=nearest-lsm-with-lowest-index]");
+        str << y;
+        EXPECT_EQUAL(str.str(), "DistanceWeightingWithLSM[method=nearest-lsm]");
 
         eckit::MD5 h;
         x.hash(h);
 
-        EXPECT_EQUAL(json(x), R"({"distance-weighting-with-lsm":"nearest-lsm-with-lowest-index"})");
+        EXPECT_EQUAL(json(y), R"({"distance-weighting-with-lsm":"nearest-lsm"})");
 
         // the (land-sea mask dependent) weighting it builds
         D d(a.distanceWeighting(param, masks));
