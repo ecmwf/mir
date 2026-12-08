@@ -133,6 +133,10 @@ CASE("neighbour picking methods") {
         picker.param.set("distance", 1e5);
         EXPECT(payloads(picker.pick("distance", 0., 0.)) == Indices({3}));
         EXPECT(picker.pick("distance", 5., 5.).empty());
+
+        // as near as the radius (points 3 and 4, at the radius), by index
+        picker.param.set("distance", PointXYZ::distance(point3(0., 0.), point3(0., 5.)));
+        EXPECT(ordered(picker.pick("distance", 0., 5.)) == std::vector<size_t>({3, 4}));
     }
 
 
