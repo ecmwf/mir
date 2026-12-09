@@ -72,7 +72,7 @@ def test_array_input_gridspec_forms():
 
     # the same input grid, given as a string, a dict, a Grid, or its points (unstructured)
     grid = mir.Grid(dict(grid="O32"))
-    lats, lons = grid.to_latlons()
+    lats, lons = grid.latlons()
     values = np.random.default_rng(0).random(grid.shape)
 
     job = mir.Job(grid="1/1", interpolation="nn")
@@ -122,8 +122,8 @@ def test_healpix_reorder(order_a, order_b):
     assert np.array_equal(result, values) == (order_a == order_b)
 
     # each output point carries the value of the same input point
-    lat_a, lon_a = (np.ravel(x) for x in a.to_latlons())
-    lat_b, lon_b = (np.ravel(x) for x in b.to_latlons())
+    lat_a, lon_a = a.latlons()
+    lat_b, lon_b = b.latlons()
     index = result.astype(int)
     assert lat_a[index] == pytest.approx(lat_b)
     assert lon_a[index] == pytest.approx(lon_b)
@@ -250,7 +250,7 @@ def test_interpolation_gridspec_rotation(gridspec, keywords, shape):
     def same_points(result, expected):
         expected = mir.Grid(expected)
         assert result.shape == expected.shape
-        np.testing.assert_allclose(mir.Grid(result.spec).to_xyz(), expected.to_xyz(), atol=1e-9)
+        np.testing.assert_allclose(mir.Grid(result.spec).xyz(), expected.xyz(), atol=1e-9)
 
     # rotation in the gridspec, or as keywords
     a = regrid(grid=gridspec)
