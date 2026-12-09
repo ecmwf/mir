@@ -17,7 +17,7 @@ You need:
 
 - Rust 1.90 or newer ([rustup.rs](https://rustup.rs))
 - A C++17 compiler and CMake 3.14 or newer
-- git, and an SSH key that can read the ecmwf GitHub repositories
+- git, and network access to GitHub: the sources are cloned over HTTPS
 
 Then, from the repository root:
 

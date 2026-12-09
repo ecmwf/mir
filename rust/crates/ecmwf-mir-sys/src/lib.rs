@@ -154,10 +154,8 @@ pub mod ffi {
 
         type Job;
 
-        /// `interpolation` takes a method name, or a spec such as
-        /// `{type: k-nearest, nclosest: 8}` that also sets the method's
-        /// options. Options set by spec cannot then be set on their own, and
-        /// go when the interpolation is cleared or replaced.
+        /// `interpolation` takes a method name, such as `k-nearest`; the
+        /// method's options, such as `nclosest`, are set on their own.
         fn set_str(self: Pin<&mut Job>, name: &str, value: &str) -> Result<()>;
         fn set_f64(self: Pin<&mut Job>, name: &str, value: f64) -> Result<()>;
         fn set_i64(self: Pin<&mut Job>, name: &str, value: i64) -> Result<()>;
@@ -166,8 +164,9 @@ pub mod ffi {
         fn set_i64_list(self: Pin<&mut Job>, name: &str, values: &[i64]) -> Result<()>;
         fn set_str_list(self: Pin<&mut Job>, name: &str, values: &[&str]) -> Result<()>;
 
-        /// Parse `name=value` pairs the way the mir tool does; a bare `name`
-        /// sets it to true.
+        /// Parse space-separated `--name=value` options as the mir tool takes
+        /// them on its command line; a bare `--name` sets it to true. A token
+        /// without the `--` prefix is an error.
         fn set_from_string(self: Pin<&mut Job>, args: &str) -> Result<()>;
 
         #[cxx_name = "clear_key"]
