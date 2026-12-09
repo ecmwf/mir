@@ -108,7 +108,7 @@ fn callback_receives_what_grib_memory_holds() -> Result<(), Exception> {
     let mut memory = MIROutput::to_grib_memory(1024 * 1024)?;
     job.execute_one(input.pin_mut(), memory.pin_mut())?;
 
-    let received = received.lock().expect("received lock");
+    let received = std::mem::take(&mut *received.lock().expect("received lock"));
     assert_eq!(received.len(), 1);
     assert!(received[0].starts_with(b"GRIB"));
     assert!(received[0].ends_with(b"7777"));
