@@ -134,6 +134,52 @@ ref = "develop"
 repo = "ecmwf/pgen"
 ref = "develop"
 
+[packages.mir-rust]
+compiler-inputs = ["cxx-compiler", "rust-compiler"]
+allow-stale-deps = true
+
+[[packages.mir-rust.deps]]
+package = "mir"
+
+[[packages.mir-rust.deps]]
+repo = "ecmwf/eckit"
+package = "eckit"
+ref = "develop"
+compiler-inputs = ["cxx-compiler"]
+crates = ["eckit-sys"]
+
+[[packages.mir-rust.deps]]
+repo = "ecmwf/eccodes"
+package = "eccodes"
+ref = "develop"
+compiler-inputs = ["cxx-compiler"]
+options = "eckit-geo"
+crates = ["eccodes-sys"]
+
+[[packages.mir-rust.deps]]
+repo = "ecmwf/atlas"
+package = "atlas"
+ref = "develop"
+compiler-inputs = ["cxx-compiler"]
+crates = ["atlas-sys"]
+
+[matrix.rust]
+packages = ["mir-rust"]
+publishes = false
+
+[matrix.rust.defaults]
+job-script = "./.ci/runner/rust.sh.j2"
+# runs-on = "arc-runner-normal"
+runs-on = "ubuntu-latest"
+build-type = "RelWithDebInfo"
+cxx-compiler = "g++-13"
+c-compiler = "gcc-13"
+container = "eccr.ecmwf.int/public-ci-images/ubuntu24.04-gcc13-gfortran13-boost-qt6-rust1.90"
+platform = "ubuntu-24.04"
+
+[[matrix.rust.include]]
+rust-compiler = "rust-1.90"
+
 # Publishing the crates, only from publish-crates.yml: no patches and the default features, as a
 # crates.io user gets them, so ecmwf-mir-sys builds its C++ from the release tag.
 [packages.mir-crates]
@@ -141,6 +187,7 @@ compiler-inputs = ["cxx-compiler", "rust-compiler"]
 allow-stale-deps = true
 
 [matrix.rust-publish]
+ci = false
 packages = ["mir-crates"]
 publishes = false
 
