@@ -4,7 +4,7 @@
 name: publish-crates
 
 # A release tag dry-runs the crates as a sanity check; publishing is manual only: dispatch on any ref with mode=publish.
-# mir-sys builds its C++ from the tag of its version, so a dry run fails until that tag exists.
+# ecmwf-mir-sys builds its C++ from the tag of its version, so a dry run fails until that tag exists.
 on:
   push:
     tags:

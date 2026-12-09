@@ -135,7 +135,7 @@ repo = "ecmwf/pgen"
 ref = "develop"
 
 # Publishing the crates, only from publish-crates.yml: no patches and the default features, as a
-# crates.io user gets them, so mir-sys builds its C++ from the release tag.
+# crates.io user gets them, so ecmwf-mir-sys builds its C++ from the release tag.
 [packages.mir-crates]
 compiler-inputs = ["cxx-compiler", "rust-compiler"]
 allow-stale-deps = true

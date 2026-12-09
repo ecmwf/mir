@@ -16,7 +16,7 @@
 #include "mir/output/GribOutput.h"
 #include "mir/output/ResizableOutput.h"
 
-#include "mir-sys/src/lib.rs.h"
+#include "ecmwf-mir-sys/src/lib.rs.h"
 
 
 namespace mir_bridge {

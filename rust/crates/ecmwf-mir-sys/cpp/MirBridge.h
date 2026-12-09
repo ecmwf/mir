@@ -16,7 +16,7 @@
  * exceptions header carries that definition, so it is included here.
  *
  * It can only be defined once per translation unit, which is why it is pulled
- * in at this level: mir-sys is a leaf crate, so no other bindings crate can
+ * in at this level: ecmwf-mir-sys is a leaf crate, so no other bindings crate can
  * bring a second definition in alongside it.
  */
 #include "mir_exceptions.h"
