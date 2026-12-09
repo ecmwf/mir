@@ -59,6 +59,17 @@ jobs:
         uses: ecmwf/ci-infrastructure/actions/announce-image@main
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      # Until the libraries are in an image.
+      - name: Install ${{ matrix.apt-packages }}
+        if: matrix.apt-packages
+        env:
+          PACKAGES: ${{ matrix.apt-packages }}
+        run: |
+          sudo=$([ "$(id -u)" -eq 0 ] || echo sudo)
+          $sudo apt-get update
+          # shellcheck disable=SC2086
+          $sudo apt-get install -y --no-install-recommends $PACKAGES
+
       - name: Publish the crates
         uses: ecmwf/ci-infrastructure/actions/run-job-script@main
         env:

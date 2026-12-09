@@ -17,6 +17,8 @@ You need:
 
 - Rust 1.90 or newer ([rustup.rs](https://rustup.rs))
 - A C++17 compiler and CMake 3.14 or newer
+- The LZ4 development package (`liblz4-dev` on Debian and Ubuntu, `lz4` from
+  Homebrew), which eckit's codec grids compress with
 - git, and network access to GitHub: the sources are cloned over HTTPS
 
 Then, from the repository root:

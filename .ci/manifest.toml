@@ -193,6 +193,8 @@ publishes = false
 
 [[matrix.rust-publish.include]]
 job-script = "./.ci/runner/rust-publish.sh.j2"
+# The default features build eckit with its codec grids, which compress with LZ4.
+apt-packages = "liblz4-dev"
 # runs-on = "arc-runner-very-large"
 runs-on = "ubuntu-latest"
 cxx-compiler = "g++-13"
