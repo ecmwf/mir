@@ -125,3 +125,11 @@ ref = "develop"
 
 # [[matrix.build-hpc.include]]
 # options = ""
+
+[[trigger-downstream]]
+repo = "ecmwf/multio"
+ref = "develop"
+
+[[trigger-downstream]]
+repo = "ecmwf/pgen"
+ref = "develop"
