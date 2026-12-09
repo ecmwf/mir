@@ -20,10 +20,7 @@ build = "build.rs"
 name = "mir_sys"
 
 [features]
-default = ["vendored", "download-masks"]
-
-# Download land-sea masks during the vendored build (ENABLE_MIR_DOWNLOAD_MASKS)
-download-masks = []
+default = ["vendored"]
 
 # Build strategy (mutually exclusive)
 vendored = [
