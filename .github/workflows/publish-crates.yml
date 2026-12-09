@@ -3,12 +3,14 @@
 
 name: publish-crates
 
-# A release tag dry-runs the crates as a sanity check; publishing is manual only: dispatch on any ref with mode=publish.
-# ecmwf-mir-sys builds its C++ from the tag of its version, so a dry run fails until that tag exists.
+# A release tag or a release branch dry-runs the crates as a sanity check; publishing is manual only: dispatch on any
+# ref with mode=publish. ecmwf-mir-sys builds its C++ from the tag of its version, so a dry run fails until that tag exists.
 on:
   push:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
+    branches:
+      - 'release/*-crates'
   workflow_dispatch:
     inputs:
       mode:
