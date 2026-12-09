@@ -51,6 +51,40 @@ fn raw_to_resizable() -> Result<(), Exception> {
 }
 
 #[test]
+fn raw_values_are_split_by_dimension() -> Result<(), Exception> {
+    mir_sys::init();
+
+    let (values, mut meta) = reduced_gg_n4()?;
+    meta.pin_mut().set_i64("dimensions", 2)?;
+
+    // Two fields of 208 values each
+    let mut both = values.clone();
+    both.extend_from_slice(&values);
+    let input = MIRInput::from_raw(&both, &meta)?;
+    assert_eq!(input.dimensions()?, 2);
+
+    // A count that does not split into the dimensions is refused, not read past the end
+    let Err(err) = MIRInput::from_raw(&values[..207], &meta) else {
+        panic!("207 values for two dimensions were accepted");
+    };
+    assert!(matches!(
+        eckit_sys::Error::try_from_cxx(&err),
+        Some(eckit_sys::Error::UserError(_))
+    ));
+
+    meta.pin_mut().set_i64("dimensions", 0)?;
+    let Err(err) = MIRInput::from_raw(&values, &meta) else {
+        panic!("zero dimensions were accepted");
+    };
+    assert!(matches!(
+        eckit_sys::Error::try_from_cxx(&err),
+        Some(eckit_sys::Error::UserError(_))
+    ));
+
+    Ok(())
+}
+
+#[test]
 fn gridspec_to_empty() -> Result<(), Exception> {
     mir_sys::init();
 

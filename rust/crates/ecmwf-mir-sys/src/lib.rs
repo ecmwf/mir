@@ -113,6 +113,10 @@ pub mod ffi {
         #[Self = "MIRInput"]
         fn from_gridspec(gridspec: &str, gridded: bool) -> Result<UniquePtr<MIRInput>>;
 
+        /// A field given as its values and the metadata describing its grid.
+        /// With `dimensions` set in the metadata, `values` holds that many
+        /// fields one after the other, all of the same size; a length that
+        /// does not split evenly is an error.
         #[Self = "MIRInput"]
         fn from_raw(values: &[f64], metadata: &Parametrisation) -> Result<UniquePtr<MIRInput>>;
 

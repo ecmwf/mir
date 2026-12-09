@@ -101,8 +101,21 @@ std::unique_ptr<MIRInput> MIRInput::from_raw(rust::Slice<const double> values, c
     // `dimensions` off the metadata it is handed.
     metadata.copyValuesTo(wrapper->metadata_);
 
-    wrapper->input_ =
-        std::make_unique<mir::input::RawInput>(wrapper->values_.data(), wrapper->values_.size(), wrapper->metadata_);
+    // `RawInput` takes the count per dimension, and reads that many values for
+    // each one, so the slice has to hold them all.
+    long dimensions = 1;
+    wrapper->metadata_.get("dimensions", dimensions);
+    if (dimensions < 1) {
+        throw eckit::UserError("MIRInput::from_raw: dimensions must be at least 1, got " + std::to_string(dimensions));
+    }
+    const auto count = static_cast<size_t>(dimensions);
+    if (wrapper->values_.size() % count != 0) {
+        throw eckit::UserError("MIRInput::from_raw: " + std::to_string(wrapper->values_.size()) +
+                               " values do not split into " + std::to_string(count) + " dimensions");
+    }
+
+    wrapper->input_ = std::make_unique<mir::input::RawInput>(wrapper->values_.data(), wrapper->values_.size() / count,
+                                                             wrapper->metadata_);
     return wrapper;
 }
 
