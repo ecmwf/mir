@@ -4,6 +4,7 @@
 
 #include "mir/repres/latlon/LatLon.h"
 
+#include <cmath>
 #include <memory>
 #include <ostream>
 #include <sstream>
@@ -381,19 +382,46 @@ void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increment
 
 void LatLon::correctBoundingBox(util::BoundingBox& bbox, size_t& ni, size_t& nj, const util::Increments& inc,
                                 const PointLatLon& reference) {
+    using eckit::Fraction;
     using iterator::detail::RegularIterator;
 
+    // a bound within the angular precision of a grid point is the point, so it is included: bounds are encoded to the
+    // microdegree (e.g. truncated inwards, MIR-351), so one is off a grid point by twice that at most (compared
+    // exactly, as fractions), unless the increment is too small to tell
+    auto bound = [](const Fraction& value, const Fraction& inc, const Fraction& ref) {
+        const Fraction precision(2, 1000000);
+        if (inc <= precision + precision) {
+            return value;
+        }
+
+        const auto shift = (ref / inc).decimalPart() * inc;
+        const auto m     = std::llround(static_cast<double>((value - shift) / inc));
+        const auto point = shift + static_cast<Fraction::value_type>(m) * inc;
+        return Fraction::abs(value - point) <= precision ? point : value;
+    };
+
+    const auto sn = inc.south_north().latitude().fraction();
+    const auto we = inc.west_east().longitude().fraction();
+
+    // ... but not beyond the poles
+    auto bound_lat = [&](const Latitude& lat) {
+        const auto value = bound(lat.fraction(), sn, reference.lat().fraction());
+        return value < Latitude::SOUTH_POLE.fraction() || value > Latitude::NORTH_POLE.fraction() ? lat.fraction()
+                                                                                                  : value;
+    };
+
+    auto bound_lon = [&](const Longitude& lon) { return bound(lon.fraction(), we, reference.lon().fraction()); };
+
     // Latitude/longitude ranges
-    RegularIterator lat{bbox.south().fraction(), bbox.north().fraction(), inc.south_north().latitude().fraction(),
-                        reference.lat().fraction()};
+    RegularIterator lat{bound_lat(bbox.south()), bound_lat(bbox.north()), sn, reference.lat().fraction()};
     auto n = lat.b();
     auto s = lat.a();
 
     nj = lat.n();
     ASSERT(nj > 0);
 
-    RegularIterator lon{bbox.west().fraction(), bbox.east().fraction(), inc.west_east().longitude().fraction(),
-                        reference.lon().fraction(), Longitude::GLOBE.fraction()};
+    RegularIterator lon{bound_lon(bbox.west()), bound_lon(bbox.east()), we, reference.lon().fraction(),
+                        Longitude::GLOBE.fraction()};
     auto w = lon.a();
     auto e = lon.b();
 
