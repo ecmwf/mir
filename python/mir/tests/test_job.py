@@ -58,9 +58,9 @@ def test_value_dict_set_grid_and_interpolation_yaml():
 
     # the interpolation spec sets the interpolation (type) and its options (as the complete spec)
     j = Job()
-    j.set("interpolation", dict(type="nearest-neighbour", nclosest=5))
+    j.set("interpolation", dict(type="k-nearest", nclosest=5, nearest_method="nclosest"))
     settings = json.loads(j.json)
-    assert settings["interpolation"] == "nearest-neighbour"
+    assert settings["interpolation"] == "k-nearest"
     assert settings["nclosest"] == 5
 
 

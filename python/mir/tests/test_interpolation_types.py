@@ -39,8 +39,13 @@ def test_interpolation_options():
     assert stats.spec["interpolation-statistics"] == "mode-integral"
     assert stats != mir.Interpolation(type="grid-box-statistics", statistics="maximum")
 
-    knn = mir.Interpolation(type="k-nn", k=8)
+    knn = mir.Interpolation(type="k-nn", k=8, nearest_method="nclosest")
     assert knn.spec["nclosest"] == 8
+
+
+def test_interpolation_options_not_of_the_method():
+    # the default nearest-method is of the nearest neighbour alone, whatever k
+    assert mir.Interpolation(type="k-nn", k=8) == mir.Interpolation("k-nn")
 
 
 def test_interpolation_type_alone():
@@ -67,8 +72,8 @@ OPTIONS = {
     "grid-box-statistics": dict(statistics="minimum"),
     "healpix-resample": dict(non_linear=["missing-if-all-missing"]),
     "healpix-statistics": dict(statistics="minimum"),
-    "nn": dict(k=5),
-    "k-nn": dict(k=8),
+    "nn": dict(distance_tolerance=10.0),
+    "k-nn": dict(k=8, nearest_method="nclosest"),
     "voronoi-statistics": dict(statistics="mean"),
     "structured-bilinear": dict(interpolation_matrix_free=False),
     "structured-bicubic": dict(interpolation_matrix_free=False),
@@ -136,11 +141,17 @@ def test_job_interpolation_by_example():
         return mir.Interpolation(json.loads(job.json))
 
     # the same interpolation, set on a job as object, spec (dict, YAML or JSON), or name and options
-    k_nn = mir.Interpolation(type="k-nn", k=8)
-    for value in (k_nn, k_nn.spec, k_nn.json, dict(type="k-nn", k=8), "{type: k-nn, k: 8}"):
+    k_nn = mir.Interpolation(type="k-nn", k=8, nearest_method="nclosest")
+    for value in (
+        k_nn,
+        k_nn.spec,
+        k_nn.json,
+        dict(type="k-nn", k=8, nearest_method="nclosest"),
+        "{type: k-nn, k: 8, nearest-method: nclosest}",
+    ):
         assert job_interpolation(mir.Job(interpolation=value)) == k_nn
 
-    assert job_interpolation(mir.Job(interpolation="k-nn", nclosest=8)) == k_nn
+    assert job_interpolation(mir.Job(interpolation="k-nn", nclosest=8, nearest_method="nclosest")) == k_nn
     assert job_interpolation(mir.Job(interpolation=mir.interpolation.k_nn)) == mir.interpolation.k_nn
 
     # interpolation options are set one way, by spec or by option
