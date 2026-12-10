@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -14,6 +13,7 @@
 #include "eccodes.h"
 
 #include "eckit/filesystem/PathName.h"
+#include "eckit/filesystem/TmpFile.h"
 #include "eckit/testing/Test.h"
 #include "eckit/utils/StringTools.h"
 #include "eckit/utils/Tokenizer.h"
@@ -99,19 +99,8 @@ inline handle_t run(const std::string& input, const options_t& options, const st
     std::unique_ptr<input::MIRInput> in(input::MIRInputFactory::build("/dev/null", param));
 
     // plan files in the temporary directory (not the working directory, the source tree), removed in any case
-    struct Temporary {
-        explicit Temporary(const std::string& name) :
-            path(eckit::PathName::unique((std::filesystem::temp_directory_path() / name).string())) {}
-        ~Temporary() { path.unlink(false); }
-        Temporary(const Temporary&)            = delete;
-        Temporary& operator=(const Temporary&) = delete;
-        const eckit::PathName path;
-    };
-
-    const Temporary actionPlan_("mir-action-plan");
-    const Temporary gridPlan_("mir-grid-plan");
-    const auto& actionPlanFile = actionPlan_.path;
-    const auto& gridPlanFile   = gridPlan_.path;
+    const eckit::TmpFile actionPlanFile(false);
+    const eckit::TmpFile gridPlanFile(false);
 
     api::MIRJob job;
 
