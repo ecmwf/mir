@@ -141,6 +141,33 @@ CASE("distributions (arguments)") {
     }
 
 
+    SECTION("sample statistics (of distributions with internal distributions)") {
+        // as the parameters (libstdc++ draws negative_binomial, student_t and fisher_f with the defaults if not
+        // constructed with them); standard errors are below 1/20 of the tolerances
+        constexpr size_t N = 20000;
+
+        auto mean = [](const std::string& spec) {
+            auto d     = build(spec);
+            double sum = 0.;
+            for (size_t i = 0; i < N; ++i) {
+                sum += (*d)();
+            }
+            return sum / N;
+        };
+
+        EXPECT(std::abs(mean("negative-binomial-distribution{k:3,p:0.9}") - 1. / 3.) < 0.1);  // default p:0.5, 3
+        EXPECT(std::abs(mean("fisher-f-distribution{m:5,n:9}") - 9. / 7.) < 0.2);             // default n:1, no mean
+
+        // the tails: |t| > 10 has a probability of 0.002 for n:3, and 0.063 for the default (n:1, Cauchy)
+        auto d       = build("student-t-distribution{n:3}");
+        size_t tails = 0;
+        for (size_t i = 0; i < N; ++i) {
+            tails += std::abs((*d)()) > 10. ? 1 : 0;
+        }
+        EXPECT(tails < N / 50);
+    }
+
+
     SECTION("intervals and densities") {
         auto c = build("piecewise-constant-distribution{intervals:[0,1,3],densities:[1,1]}");
         EXPECT(contains(to_string(*c), "intervals:[0.000000,1.000000,3.000000]}"));
