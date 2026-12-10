@@ -203,7 +203,7 @@ void MIRClimateFilter::execute(const eckit::option::CmdArgs& args) {
                         << "\n   closest: " << Log::Seconds(tClosest) << "\n   matrix A: " << Log::Seconds(tMatrixA)
                         << "\n   vector Y: " << Log::Seconds(tVectorY) << "\n   vector X: " << Log::Seconds(tVectorX)
                         << "\n"
-                        << tree << std::endl;
+                        << *tree << std::endl;
                     tClosest = tMatrixA = tVectorY = tVectorX = farthest = 0;
                 }
 
