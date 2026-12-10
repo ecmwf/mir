@@ -76,9 +76,9 @@ inline data::MIRField field(const repres::Representation* repres, const MIRValue
 
 
 /// Field of a gridded representation (by its gridSpec), values by point (latitude, longitude), or zero
-inline data::MIRField field(
-    const std::string& gridspec, const F& f = [](double, double) { return 0.; }, size_t dimensions = 1,
-    double missingValue = 9999.) {
+// (no lambda as default argument: icpx 2021 names it as other lambdas at namespace scope, and uses one for both)
+inline data::MIRField field(const std::string& gridspec, const F& f = F(), size_t dimensions = 1,
+                            double missingValue = 9999.) {
     repres::RepresentationHandle repres(representation(gridspec));
 
     // by point index, as iterators might not visit points in storage order (eg. HEALPix)
