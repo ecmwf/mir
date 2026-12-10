@@ -24,6 +24,7 @@ endforeach()
 
 # <gridType>_to_<gridType>.<name>[.<labels>].test, labels:
 # - .lsm. and .proj. need the bundled land-sea masks and PROJ (otherwise not added)
+# - .tesselation. needs atlas' feature TESSELATION, to triangulate unstructured grids (otherwise not added)
 # - .slow. (ctest label slow), .fail. expected to fail
 # - .x: with the configuration files in config/
 set(TESTS
@@ -176,7 +177,7 @@ set(TESTS
     sh_to_sh.vod2uv.002.test
     sh_to_sh.vod2uv.003.test
     sh_to_unstructured_grid.truncation-intgrid.test
-    unstructured_grid_to_regular_ll.intermediate-interpolation-nn.test)
+    unstructured_grid_to_regular_ll.intermediate-interpolation-nn.tesselation.test)
 
 # ecCodes really doesn't build tools, so disabling testing is required
 if(NOT eccodes_HAVE_BUILD_TOOLS)
@@ -190,7 +191,8 @@ ecbuild_configure_file(mir-test.sh.in mir-test.sh @ONLY)
 
 foreach(_t ${TESTS})
     if((_t MATCHES "[.]lsm[.]" AND NOT HAVE_MIR_DOWNLOAD_MASKS) OR
-       (_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ))
+       (_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ) OR
+       (_t MATCHES "[.]tesselation[.]" AND NOT atlas_HAVE_TESSELATION))
         continue()
     endif()
 
