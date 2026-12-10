@@ -3,6 +3,7 @@
 
 
 #include <ios>
+#include <vector>
 
 #include "eckit/testing/Test.h"
 #include "eckit/types/Fraction.h"
@@ -12,6 +13,7 @@
 #include "mir/key/grid/Grid.h"
 #include "mir/repres/Representation.h"
 #include "mir/repres/gauss/GaussianIterator.h"
+#include "mir/repres/latlon/RegularLL.h"
 #include "mir/util/BoundingBox.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Increments.h"
@@ -82,6 +84,79 @@ CASE("MIR-390") {
 
 
     log.precision(old);
+}
+
+
+CASE("MIR-351") {
+    using repres::latlon::LatLon;
+    using repres::latlon::RegularLL;
+
+    const PointLatLon zero{0, 0};
+    const Increments one(1, 1);
+
+    auto nj = [](BoundingBox bbox, const Increments& inc, const PointLatLon& reference) {
+        size_t ni = 0;
+        size_t nj = 0;
+        LatLon::correctBoundingBox(bbox, ni, nj, inc, reference);
+        return nj;
+    };
+
+
+    SECTION("bounds within the precision of a grid point include it") {
+        // latitudes of 30/128 degree, half an increment off the equator (+-80.0390625), encoded to the microdegree
+        // (truncated inwards)
+        const Increments inc(Fraction(360, 1536), Fraction(30, 128));
+        const PointLatLon reference{-80.039062, 0};
+
+        EXPECT(nj({80.039062, 0, -80.039062, 359.765625}, inc, reference) == 684);
+
+        // ... and further from it don't
+        EXPECT(nj({80.039, 0, -80.039062, 359.765625}, inc, reference) == 683);
+
+        // within, exactly at and beyond the precision (two microdegrees) of a grid point
+        EXPECT(nj({11, 0, 10.000001, 359}, one, zero) == 2);
+        EXPECT(nj({11, 0, 10.000002, 359}, one, zero) == 2);
+        EXPECT(nj({11, 0, 10.000003, 359}, one, zero) == 1);
+
+        // a single latitude, within the precision of a grid point or not
+        EXPECT(nj({10.000001, 0, 10.000001, 359}, one, zero) == 1);
+        EXPECT(nj({10.5, 0, 10.5, 359}, one, zero) == 1);
+    }
+
+
+    SECTION("bounds within the precision of a grid point beyond the poles don't") {
+        const Increments third(Fraction(1, 3), Fraction(1, 3));
+
+        // latitudes -90.0000003, -89.666667, ... 89.9999997
+        EXPECT(nj({90, 0, -90, 359}, third, {0.333333, 0}) == 540);
+
+        // latitudes -89.999999, ... 89.000001, 90.000001
+        EXPECT(nj({90, 0, -90, 359}, one, {0.000001, 0}) == 180);
+
+        const std::vector<PointLatLon> references{{0.000001, 0}, {-0.000001, 0}, {-89.999999, 0}};
+        for (const auto& reference : references) {
+            BoundingBox global;
+            LatLon::globaliseBoundingBox(global, one, reference);
+            EXPECT(Latitude::SOUTH_POLE <= global.south());
+            EXPECT(global.north() <= Latitude::NORTH_POLE);
+            EXPECT(nj(global, one, reference) == 180);
+        }
+    }
+
+
+    SECTION("extended bounding boxes contain the original, however near a grid point") {
+        const repres::RepresentationHandle global(new RegularLL(one));
+
+        const std::vector<BoundingBox> bboxes{{10.000001, 20, -10.000001, 30.000001},
+                                              {10.000001, 19.999999, -10.000001, 30},
+                                              {9.999999, 20.000001, -9.999999, 29.999999}};
+        for (const auto& bbox : bboxes) {
+            EXPECT(global->extendBoundingBox(bbox).contains(bbox));
+        }
+
+        EXPECT(global->extendBoundingBox({10.000001, 20, -10.000001, 30.000001}) == BoundingBox(11, 20, -11, 31));
+        EXPECT(global->extendBoundingBox({9.999999, 20.000001, -9.999999, 29.999999}) == BoundingBox(10, 20, -10, 30));
+    }
 }
 
 
