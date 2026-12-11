@@ -555,6 +555,9 @@ bool UnstructuredGrid::sameAs(const Representation& other) const {
 void UnstructuredGrid::fillGrib(grib_info& info) const {
     info.grid.grid_type        = CODES_UTIL_GRID_SPEC_UNSTRUCTURED;
     info.packing.editionNumber = 2;
+
+    // the uid eckit::geo caches the coordinates under, as ecCodes' gridSpec (and as the other unstructured grids)
+    info.extra_set("uuidOfHGrid", grid().uid().c_str());
 }
 
 
