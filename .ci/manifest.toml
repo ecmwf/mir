@@ -134,6 +134,10 @@ ref = "develop"
 repo = "ecmwf/pgen"
 ref = "develop"
 
+[[trigger-downstream]]
+repo = "ecmwf/mars-client-cpp"
+ref = "develop"
+
 [packages.mir-rust]
 compiler-inputs = ["cxx-compiler", "rust-compiler"]
 allow-stale-deps = true
