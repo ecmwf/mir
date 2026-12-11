@@ -57,10 +57,10 @@ CASE("gridSpec of GRIB messages (ecCodes, by eckit::geo)") {
         R"({"grid":"O80","projection":{"south_pole":[30,30],"type":"rotation"}})",
         R"({"grid":"F48"})",
         R"({"grid":"F80"})",
-        // GRIB1 without increments: periodic longitudes of 360/Ni, latitudes of a division of the globe if within the
-        // precision of the corners (millidegrees, otherwise of their span), offsets of fractions of the increments
+        // GRIB1 without increments: periodic longitudes of 360/Ni, latitudes of a regular division of the globe
+        // reproducing the corners (millidegrees), offsets of half the increments
         R"({"grid":[0.234375,0.15625],"order":"i+j+","reference":[0.1171875,0.078125]})",
-        R"({"grid":[0.140625,0.0937498697238145],"order":"i+j+","reference":[0.0703125,0.0468749348619072]})",
+        R"({"grid":[0.140625,0.09375],"order":"i+j+","reference":[0.0703125,0.046875]})",
         R"({"area":[47.1,-12.9,33,8.1],"grid":[0.15,0.15]})",
         R"({"area":[69,-60,21,60],"grid":[3,3]})",
         R"({"area":[75,-65,15,65],"grid":[1,1]})",
