@@ -55,10 +55,9 @@ size_t GmshOutput::save(const param::MIRParametrisation& param, context::Context
     auto overwrite   = config.getBool("overwrite", true);
 
 
-    // Grid
+    // Representation
     const auto& field = ctx.field();
     repres::RepresentationHandle rep(field.representation());
-    auto grid = rep->atlasGrid();
 
 
     // Mesh
@@ -69,7 +68,7 @@ size_t GmshOutput::save(const param::MIRParametrisation& param, context::Context
         meshGenParams.set("3d", config.getString("coordinates") == "xyz");
 
         trace::Timer time("Generating mesh");
-        mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), grid, meshGenParams);
+        mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), *rep, meshGenParams);
     }
 
 
