@@ -545,6 +545,21 @@ CASE("to regular_ll: area") {
 }
 
 
+CASE("to regular_ll: gridSpec read back") {
+    // GRIB1 output of a repeating fraction increment (millidegrees), its gridSpec read back by ecCodes
+    auto h = run(
+        "{artificialInput:gridspec,gridSpec:{grid:[2,2]}}",
+        {{"area", "52.734375/187.734375/51.328125/189.84375"}, {"grid", "0.3515625/0.3515625"}, {"edition", "1"}},
+        R"([{"type":"interpolate.grid2regular-ll","interpolation":"linear","finite-element-projection-fail":"missing-value","finite-element-validate-mesh":false,"lsm-weight-adjustment":0.2,"non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"cropping":[52.7344,187.734,51.3281,189.844],"grid":[0.351562,0.351562],"area":[90,0,-90,359.648]},{"type":"save","packing":"simple","edition":1}])",
+        R"([{"grid":[2,2]},{"area":[52.734375,187.734375,51.328125,189.84375],"grid":[0.3515625,0.3515625]},{"area":[52.734375,187.734375,51.328125,189.84375],"grid":[0.3515625,0.3515625]}])");
+
+    // read back as the grid asked for: a regular division of the globe (360/1024 degree, not the nearer 360/1023 the
+    // first/last points of 5 rows, rounded outwards to the millidegree, could also give)
+    EXPECT_EQUAL(get(h, "gridSpec"),
+                 R"({"area":[52.734375,187.734375,51.328125,189.84375],"grid":[0.3515625,0.3515625]})");
+}
+
+
 CASE("to regular_ll: area-none") {
     // MIR-586
     // input regular_ll.2-2.grib1, as its grid (GRIB1)
