@@ -219,7 +219,8 @@ CASE("land-sea masks: from a file") {
 
         EXPECT(mask.active());
         EXPECT(!mask.cacheable());
-        EXPECT_EQUAL(mask.cacheName(), LSM_FILE);
+        // the threshold (not the default) in the name, so in the interpolation matrix cache key
+        EXPECT_EQUAL(mask.cacheName(), LSM_FILE + "-threshold=24.5");
         EXPECT_EQUAL(mask.mask().size(), 48);
         EXPECT_EQUAL(count_true(mask.mask()), 24);
         EXPECT(std::all_of(mask.mask().begin() + 24, mask.mask().end(), [](bool b) { return b; }));
@@ -307,7 +308,7 @@ CASE("land-sea masks: from a file") {
 
         EXPECT(masks.active());
         EXPECT(!masks.cacheable());
-        EXPECT_EQUAL(masks.cacheName(), LSM_FILE + "+" + LSM_FILE);
+        EXPECT_EQUAL(masks.cacheName(), LSM_FILE + "-threshold=24.5+" + LSM_FILE + "-threshold=24.5");
         EXPECT_EQUAL(masks.inputMask().size(), H2->numberOfPoints());
         EXPECT_EQUAL(masks.outputMask().size(), ll->numberOfPoints());
 

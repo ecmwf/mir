@@ -20,7 +20,7 @@ bool GribFileMaskFromMIR::cacheable() const {
 
 
 std::string GribFileMaskFromMIR::cacheName() const {
-    return name_;
+    return name_ + cacheNameSuffix();
 }
 
 

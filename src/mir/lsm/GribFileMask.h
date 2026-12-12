@@ -5,6 +5,7 @@
 #pragma once
 
 #include <iosfwd>
+#include <string>
 
 #include "eckit/filesystem/PathName.h"
 
@@ -70,6 +71,10 @@ protected:
 
 protected:
     const eckit::PathName path_;
+    const double threshold_;
+
+    /// Suffix of the cache name (of masks and of interpolation matrices): the threshold, unless the default
+    std::string cacheNameSuffix() const;
 
 
 private:

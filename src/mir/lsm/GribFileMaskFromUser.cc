@@ -14,7 +14,7 @@ bool GribFileMaskFromUser::cacheable() const {
 
 
 std::string GribFileMaskFromUser::cacheName() const {
-    return path_;
+    return path_.asString() + cacheNameSuffix();
 }
 
 
