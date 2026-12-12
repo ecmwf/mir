@@ -18,6 +18,7 @@
 #include "eckit/geo/figure/Earth.h"
 #include "eckit/parser/YAMLParser.h"
 #include "eckit/spec/Custom.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
 #include "mir/iterator/GridIterator.h"
@@ -458,6 +459,17 @@ public:
 
 private:
     static std::unique_ptr<CustomSpec> make_projection(const param::MIRParametrisation& param) {
+        // rotated Lambert is not supported, its points would not be rotated: a southern pole other than [-90, 0], or
+        // [0, 0], as producers encode it without rotation (e.g. the GRIB test data)
+        const auto south_lat = get_double(param, "latitudeOfSouthernPoleInDegrees", Latitude::SOUTH_POLE.value());
+        const auto south_lon = get_double(param, "longitudeOfSouthernPoleInDegrees", 0.);
+        if (!eckit::types::is_approximately_equal(std::remainder(south_lon, 360.), 0.) ||
+            !(eckit::types::is_approximately_equal(south_lat, Latitude::SOUTH_POLE.value()) ||
+              eckit::types::is_approximately_equal(south_lat, 0.))) {
+            throw exception::UserError(
+                "Lambert: rotation (southern pole other than [-90, 0] or [0, 0]) is not supported");
+        }
+
         const auto LaD = get_double(param, "LaDInDegrees");
         return std::make_unique<CustomSpec>(
             CustomSpec::container_type{{"type", "lcc"},
