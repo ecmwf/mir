@@ -9,6 +9,8 @@
 #include <iostream>
 #include <string>
 
+#include "mir/util/Exceptions.h"
+
 
 namespace mir::action {
 
@@ -22,8 +24,15 @@ inline void append_line(const std::string& path, const std::function<void(std::o
     }
 
     std::ofstream out(path, std::ios::app);
+    if (!out) {
+        throw exception::CantOpenFile(path);
+    }
+
     write(out);
     out << std::endl;
+    if (!out) {
+        throw exception::WriteError(path);
+    }
 }
 
 
