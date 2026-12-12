@@ -14,7 +14,9 @@ import mir
 FILL = -32767
 
 
-def write_netcdf(path: Path, lat, lon, variables: dict, times=None, lat_dtype="f4") -> Path:
+def write_netcdf(
+    path: Path, lat, lon, variables: dict, times=None, lat_dtype="f4", units=("degrees_north", "degrees_east")
+) -> Path:
     """Small CF netCDF file: variables {name: (dtype, data, attributes)} on (time,) latitude, longitude"""
     netCDF4 = pytest.importorskip("netCDF4")
 
@@ -27,10 +29,10 @@ def write_netcdf(path: Path, lat, lon, variables: dict, times=None, lat_dtype="f
             t[:] = times
             dims = ("time",) + dims
 
-        for name, values, units in (("latitude", lat, "degrees_north"), ("longitude", lon, "degrees_east")):
+        for name, values, unit in (("latitude", lat, units[0]), ("longitude", lon, units[1])):
             ds.createDimension(name, len(values))
             v = ds.createVariable(name, lat_dtype, (name,))
-            v.setncatts({"standard_name": name, "units": units})
+            v.setncatts({"standard_name": name, "units": unit})
             v[:] = values
 
         for name, (dtype, data, attributes) in variables.items():
@@ -67,6 +69,24 @@ def test_regular_ll_float32_increments(tmp_path):
     assert field.grid == {"type": "regular_ll", "grid": [0.2, 0.2], "area": [11.0, -1.0, 10.0, 0.4], "order": "i+j+"}
     assert values.shape == (LAT_02.size * LON_02.size,)
     assert values.dtype == np.float64
+
+
+def test_regular_ll_radians(tmp_path):
+    # coordinates found by standard_name in radians are converted to degrees
+    lat, lon = LAT_02.astype(np.float64), LON_02.astype(np.float64)
+    data = np.zeros((lat.size, lon.size))
+    deg = write_netcdf(tmp_path / "deg.nc", lat, lon, {"VHM0": ("f8", data.copy(), {})}, lat_dtype="f8")
+    rad = write_netcdf(
+        tmp_path / "rad.nc",
+        np.radians(lat),
+        np.radians(lon),
+        {"VHM0": ("f8", data.copy(), {})},
+        lat_dtype="f8",
+        units=("radians", "radians"),
+    )
+    ((field_deg, _),) = read(deg)
+    ((field_rad, _),) = read(rad)
+    assert field_rad.grid == field_deg.grid
 
 
 @pytest.mark.parametrize("lat, order", [(LAT_20, "i+j+"), (LAT_20[::-1], "i+j-")])

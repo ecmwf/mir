@@ -85,6 +85,8 @@ _UNITS = {
     "longitude": {"degrees_east", "degree_east", "degrees_E", "degree_E", "degreesE", "degreeE"},
 }
 
+_RADIANS = {"radian", "radians", "rad"}
+
 _NAMES = {
     "latitude": ("latitude", "lat", "nav_lat", "lat_rho", "gphit", "yt_ocean"),
     "longitude": ("longitude", "lon", "nav_lon", "lon_rho", "glamt", "xt_ocean"),
@@ -157,7 +159,9 @@ def _unmasked(var, index=Ellipsis):
 
 
 def _coordinates(var) -> np.ndarray:
-    return np.asarray(_unmasked(var), dtype=np.float64)
+    # in degrees, as grids take them: a coordinate found by standard_name or name can be in radians (CF units)
+    values = np.asarray(_unmasked(var), dtype=np.float64)
+    return np.degrees(values) if str(getattr(var, "units", "")).strip().lower() in _RADIANS else values
 
 
 def _precision(*variables) -> float:
