@@ -71,6 +71,23 @@ def test_regular_ll_float32_increments(tmp_path):
     assert values.dtype == np.float64
 
 
+def test_coordinates_of_more_than_two_dimensions_raise(tmp_path):
+    netCDF4 = pytest.importorskip("netCDF4")
+    path = tmp_path / "a.nc"
+    with netCDF4.Dataset(path, "w") as ds:
+        for name, n in (("time", 2), ("y", 3), ("x", 4)):
+            ds.createDimension(name, n)
+        for name, units in (("nav_lat", "degrees_north"), ("nav_lon", "degrees_east")):
+            v = ds.createVariable(name, "f8", ("time", "y", "x"))
+            v.setncatts({"units": units})
+            v[:] = np.zeros((2, 3, 4))
+        v = ds.createVariable("VHM0", "f8", ("time", "y", "x"))
+        v.setncatts({"coordinates": "nav_lat nav_lon"})
+        v[:] = np.zeros((2, 3, 4))
+    with pytest.raises(ValueError):
+        read(path)
+
+
 def test_regular_ll_radians(tmp_path):
     # coordinates found by standard_name in radians are converted to degrees
     lat, lon = LAT_02.astype(np.float64), LON_02.astype(np.float64)

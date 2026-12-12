@@ -122,6 +122,13 @@ def _horizontal(ds, var) -> Optional[_Horizontal]:
     if lat is None or lon is None:
         return None
 
+    # horizontal coordinates have up to 2 dimensions: others (e.g. time) would be taken as horizontal
+    if lat.ndim > 2 or lon.ndim > 2:
+        raise ValueError(
+            f"{var.name}: coordinates {lat.name}{lat.dimensions} and {lon.name}{lon.dimensions} of more than 2 dimensions"
+            " are not supported"
+        )
+
     dims = set(lat.dimensions) | set(lon.dimensions)
     if not dims or len(dims) > len(var.dimensions):
         return None
