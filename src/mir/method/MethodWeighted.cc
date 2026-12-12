@@ -620,8 +620,7 @@ void MethodWeighted::hash(eckit::MD5& md5) const {
     md5 << pruneEpsilon_;
     md5 << poleDisplacement_;
     md5 << lsmWeightAdjustment_;
-    md5 << reorderRows_;
-    md5 << reorderCols_;
+    md5 << "reorder-rows" << reorderRows_ << "reorder-cols" << reorderCols_;  // tagged: rows and columns differ
 
     for (const auto& n : nonLinear_) {
         n->hash(md5);
