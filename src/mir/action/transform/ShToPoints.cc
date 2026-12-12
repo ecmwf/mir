@@ -21,10 +21,7 @@ namespace mir::action::transform {
 
 template <class Invtrans>
 ShToPoints<Invtrans>::ShToPoints(const param::MIRParametrisation& param) : ShToGridded(param) {
-    ASSERT_MSG(parametrisation().userParametrisation().get("latitudes", latitudes_) &&
-                   parametrisation().userParametrisation().get("longitudes", longitudes_) && !latitudes_.empty() &&
-                   latitudes_.size() == longitudes_.size(),
-               "ShToPoints: requires 'latitudes' and 'longitudes', non-empty and of the same size");
+    repres::UnstructuredGrid::points(parametrisation().userParametrisation(), latitudes_, longitudes_, "ShToPoints");
 }
 
 

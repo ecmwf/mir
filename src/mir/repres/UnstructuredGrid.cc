@@ -522,6 +522,29 @@ UnstructuredGrid::UnstructuredGrid(const eckit::PathName& path) {
 }
 
 
+void UnstructuredGrid::points(const param::MIRParametrisation& param, std::vector<double>& latitudes,
+                              std::vector<double>& longitudes, const std::string& who) {
+    if (param.get("latitudes", latitudes) && param.get("longitudes", longitudes)) {
+        ASSERT_MSG(!latitudes.empty() && latitudes.size() == longitudes.size(),
+                   who + ": 'latitudes' and 'longitudes' non-empty and of the same size expected");
+        return;
+    }
+
+    std::string uid;
+    if (!param.get("uid", uid)) {
+        throw exception::UserError(who + ": 'latitudes' and 'longitudes', or 'uid', expected");
+    }
+
+    eckit::spec::Custom custom{{"grid", uid}};
+    std::unique_ptr<eckit::geo::Grid::Spec> spec(eckit::geo::GridFactory::make_spec(custom));
+    std::unique_ptr<const eckit::geo::Grid> grid(eckit::geo::GridFactory::build(*spec));
+
+    auto ll    = grid->to_latlons();
+    latitudes  = std::move(ll.first);
+    longitudes = std::move(ll.second);
+}
+
+
 void UnstructuredGrid::save(const eckit::PathName& path, const std::vector<double>& latitudes,
                             const std::vector<double>& longitudes, bool binary) {
     util::check_duplicate_points("UnstructuredGrid::save to " + path.asString(), latitudes, longitudes);
