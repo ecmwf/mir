@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "mir/param/DefaultParametrisation.h"
@@ -37,7 +38,17 @@ double unique_missing_value(const MIRValuesVector& values, double missingValue,
         }
     }
 
-    throw exception::SeriousBug("unique_missing_value: failed to get a unique missing value");
+    return absent_value(values.data(), values.data() + values.size(), missing_value(param));
+}
+
+
+double absent_value(const double* begin, const double* end, double value) {
+    ASSERT(std::isfinite(value));
+    while (std::find(begin, end, value) != end) {
+        value = std::nextafter(value, std::numeric_limits<double>::infinity());
+        ASSERT(std::isfinite(value));
+    }
+    return value;
 }
 
 

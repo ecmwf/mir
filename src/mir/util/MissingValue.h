@@ -18,8 +18,13 @@ namespace mir::util {
 double missing_value(const param::MIRParametrisation&);
 
 
-/// The given missing value, or else missing_value(), not in the values (so none is wrongly missing)
+/// The given missing value, or else missing_value(), not in the values (so none is wrongly missing); else the first
+/// value above missing_value() not in the values
 double unique_missing_value(const MIRValuesVector& values, double missingValue, const param::MIRParametrisation&);
+
+
+/// The first value from value (up) not in [begin, end), as a missing value no value can be mistaken for
+double absent_value(const double* begin, const double* end, double value);
 
 
 /// Missing values are compared by equality, never true for NaN

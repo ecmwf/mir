@@ -57,8 +57,12 @@ data::MIRField RawInput::field() const {
     auto n = repres->numberOfValues();
     ASSERT_VALUES_SIZE_EQ_ITERATOR_COUNT("RawInput", count_, n);
 
-    // NaN values are missing values: missing values are compared by equality, never true for NaN
-    auto nanMissingValue = hasMissing && !std::isnan(missingValue) ? missingValue : util::missing_value(metadata_);
+    // NaN values are missing values (compared by equality, never true for NaN): as a declared missing value, else as
+    // a value absent from the values of all dimensions, from the default missing value (the lowest double) up
+    auto nanMissingValue =
+        hasMissing && !std::isnan(missingValue)
+            ? missingValue
+            : util::absent_value(values_, values_ + count_ * dimensions(), util::missing_value(metadata_));
 
     const auto* here = values_;
     for (size_t which = 0; which < dimensions(); ++which, here += count_) {

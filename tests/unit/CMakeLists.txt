@@ -17,6 +17,7 @@ set(TESTS
     increments
     intgrid
     intgrid.sh2grid
+    missing_value
     packing
     spectral_order
     style
