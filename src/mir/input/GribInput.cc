@@ -1187,6 +1187,9 @@ void GribInput::setAuxiliaryInformation(const util::ValueMap& map) {
     }
 
     if (latitudes == map.end()) {
+        if (map.find("griddef") != map.end()) {
+            throw exception::UserError("GribInput: 'griddef' unsupported, use 'latitudes'/'longitudes' or a gridSpec");
+        }
         return;
     }
 
