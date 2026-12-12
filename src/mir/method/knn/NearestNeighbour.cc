@@ -4,7 +4,6 @@
 
 #include "mir/method/knn/NearestNeighbour.h"
 
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/util/Exceptions.h"
 
@@ -13,23 +12,12 @@ namespace mir::method::knn {
 
 
 NearestNeighbour::NearestNeighbour(const param::MIRParametrisation& param) :
-    KNearestNeighbours(param), distanceWeighting_(param) {
-
-    std::string nearestMethod = "nearest-neighbour-with-lowest-index";
-    param.get("nearest-method", nearestMethod);
-    pick_.reset(pick::PickFactory::build(nearestMethod, param));
-}
+    KNearestNeighbours(param, "nearest-neighbour-with-lowest-index"), distanceWeighting_(param) {}
 
 
 bool NearestNeighbour::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const NearestNeighbour*>(&other);
     return (o != nullptr) && KNearestNeighbours::sameAs(other);
-}
-
-
-const pick::Pick& NearestNeighbour::pick() const {
-    ASSERT(pick_);
-    return *pick_;
 }
 
 

@@ -400,7 +400,7 @@ CASE("land-sea masks, interpolating") {
 
         std::ostringstream str;
         str << *make("{type: nearest-lsm" + lsm);
-        EXPECT(str.str().find("DistanceWeightingWithLSM[method=nearest-lsm-with-lowest-index]") != std::string::npos);
+        EXPECT(str.str().find("DistanceWeightingWithLSM[method=nearest-lsm]") != std::string::npos);
     }
 }
 

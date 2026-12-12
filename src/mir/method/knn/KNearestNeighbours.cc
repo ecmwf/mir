@@ -13,8 +13,8 @@
 #include "eckit/log/JSON.h"
 #include "eckit/utils/MD5.h"
 
+#include "mir/method/knn/Pick.h"
 #include "mir/method/knn/distance/DistanceWeighting.h"
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Domain.h"
@@ -29,7 +29,20 @@
 namespace mir::method::knn {
 
 
-KNearestNeighbours::KNearestNeighbours(const param::MIRParametrisation& param) : MethodWeighted(param) {}
+namespace {
+
+
+std::string nearest_method(const param::MIRParametrisation& param, std::string name) {
+    param.get("nearest-method", name);
+    return name;
+}
+
+
+}  // namespace
+
+
+KNearestNeighbours::KNearestNeighbours(const param::MIRParametrisation& param, const std::string& nearestMethod) :
+    MethodWeighted(param), pick_(nearest_method(param, nearestMethod), param) {}
 
 
 KNearestNeighbours::~KNearestNeighbours() = default;
@@ -37,14 +50,14 @@ KNearestNeighbours::~KNearestNeighbours() = default;
 
 bool KNearestNeighbours::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const KNearestNeighbours*>(&other);
-    return (o != nullptr) && pick().sameAs(o->pick()) && distanceWeighting().sameAs(o->distanceWeighting()) &&
+    return (o != nullptr) && pick_.sameAs(o->pick_) && distanceWeighting().sameAs(o->distanceWeighting()) &&
            MethodWeighted::sameAs(other);
 }
 
 
 void KNearestNeighbours::hash(eckit::MD5& md5) const {
     MethodWeighted::hash(md5);
-    md5 << pick();
+    md5 << pick_;
     md5 << distanceWeighting();
 }
 
@@ -52,12 +65,12 @@ void KNearestNeighbours::hash(eckit::MD5& md5) const {
 void KNearestNeighbours::assemble(util::MIRStatistics& stats, WeightMatrix& W, const repres::Representation& in,
                                   const repres::Representation& out) const {
     // assemble with specific distance weighting method
-    assemble(stats, W, in, out, pick(), distanceWeighting());
+    assemble(stats, W, in, out, distanceWeighting());
 }
 
 
 void KNearestNeighbours::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, const repres::Representation& in,
-                                  const repres::Representation& out, const pick::Pick& pick,
+                                  const repres::Representation& out,
                                   const distance::DistanceWeighting& distanceWeighting) const {
     auto& log = Log::debug();
 
@@ -68,7 +81,7 @@ void KNearestNeighbours::assemble(util::MIRStatistics& /*unused*/, WeightMatrix&
 
     const auto sptree    = util::make_search(parametrisation_, in);
     const auto& inDomain = in.geographicDomain();
-    pick.distance(in);
+    const auto pick      = pick_.for_input(in);
 
     const util::LonLatToXYZ point3(in.canonicalGrid().figure(), poleDisplacement(in));
 
@@ -109,7 +122,7 @@ void KNearestNeighbours::assemble(util::MIRStatistics& /*unused*/, WeightMatrix&
                 // search
                 {
                     double t = timer.elapsed();
-                    pick.pick(*sptree, p, closest);
+                    closest  = pick.pick(*sptree, p);
                     search += timer.elapsed(t);
                     if (closest.empty()) {
                         continue;
@@ -146,7 +159,7 @@ void KNearestNeighbours::assemble(util::MIRStatistics& /*unused*/, WeightMatrix&
 void KNearestNeighbours::json(eckit::JSON& j) const {
     MethodWeighted::json(j);
 
-    pick().json(j);
+    pick_.json(j);
     distanceWeighting().json(j);
 }
 
@@ -154,7 +167,7 @@ void KNearestNeighbours::json(eckit::JSON& j) const {
 void KNearestNeighbours::print(std::ostream& out) const {
     out << "KNearestNeighbours[";
     MethodWeighted::print(out);
-    out << ",nearestMethod=" << pick() << ",distanceWeighting=" << distanceWeighting() << "]";
+    out << ",nearestMethod=" << pick_ << ",distanceWeighting=" << distanceWeighting() << "]";
 }
 
 

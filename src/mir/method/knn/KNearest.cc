@@ -5,7 +5,6 @@
 #include "mir/method/knn/KNearest.h"
 
 #include "mir/method/knn/distance/DistanceWeighting.h"
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/util/Exceptions.h"
 
@@ -13,29 +12,20 @@
 namespace mir::method::knn {
 
 
-KNearest::KNearest(const param::MIRParametrisation& param) : KNearestNeighbours(param) {
+KNearest::KNearest(const param::MIRParametrisation& param) :
+    KNearestNeighbours(param, "nearest-neighbour-with-lowest-index") {
 
     std::string name = "inverse-distance-weighting-squared";
     param.get("distance-weighting", name);
 
     distanceWeighting_.reset(distance::DistanceWeightingFactory::build(name, param));
     ASSERT(distanceWeighting_);
-
-    std::string nearestMethod = "nearest-neighbour-with-lowest-index";
-    param.get("nearest-method", nearestMethod);
-    pick_.reset(pick::PickFactory::build(nearestMethod, param));
 }
 
 
 bool KNearest::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const KNearest*>(&other);
     return (o != nullptr) && KNearestNeighbours::sameAs(other);
-}
-
-
-const pick::Pick& KNearest::pick() const {
-    ASSERT(pick_);
-    return *pick_;
 }
 
 

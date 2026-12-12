@@ -46,7 +46,7 @@ CASE("to reduced_gg: nn") {
     // input gridType=regular_gg,gridName=F32,shortName=msl.grib1, as its grid (GRIB1)
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{grid:F32}}", {{"grid", "O32"}, {"interpolation", "nn"}, {"edition", "1"}},
-        R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"simple","edition":1}])",
+        R"([{"type":"interpolate.grid2namedgrid","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":"O32"},{"type":"save","packing":"simple","edition":1}])",
         R"([{"grid":"F32"},{"grid":"O32"},{"grid":"O32"}])");
 
     EXPECT_EQUAL(get(h, "gridName"), "O32");

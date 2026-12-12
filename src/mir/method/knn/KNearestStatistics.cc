@@ -8,7 +8,6 @@
 
 #include "eckit/log/JSON.h"
 
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/method/solver/Statistics.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/stats/Field.h"
@@ -19,10 +18,7 @@ namespace mir::method::knn {
 
 
 KNearestStatistics::KNearestStatistics(const param::MIRParametrisation& param) :
-    KNearestNeighbours(param), distanceWeighting_(param), interpolationStatistics_("maximum") {
-    std::string method = "nclosest-or-nearest";
-    param.get("nearest-method", method);
-    pick_.reset(pick::PickFactory::build(method, param));
+    KNearestNeighbours(param, "nclosest-or-nearest"), distanceWeighting_(param), interpolationStatistics_("maximum") {
 
     param.get("interpolation-statistics", interpolationStatistics_);
     setSolver(new solver::Statistics(param, stats::FieldFactory::build(interpolationStatistics_, param)));
@@ -44,12 +40,6 @@ bool KNearestStatistics::sameAs(const Method& other) const {
 void KNearestStatistics::json(eckit::JSON& j) const {
     KNearestNeighbours::json(j);
     j << "interpolation-statistics" << interpolationStatistics_;
-}
-
-
-const pick::Pick& KNearestStatistics::pick() const {
-    ASSERT(pick_);
-    return *pick_;
 }
 
 

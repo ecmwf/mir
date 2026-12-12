@@ -21,8 +21,8 @@ print(k_nn.spec)  # {'type': 'k-nearest', ..., 'nclosest': 8, 'nearest-method': 
 
 # on a job: as object, spec, or type and options (interpolation options are set one way, by spec or by option)
 job = mir.Job(grid=[1, 1], interpolation=k_nn)
-job = mir.Job(grid=[1, 1], interpolation="{type: k-nn, k: 8}")
-job = mir.Job(grid=[1, 1], interpolation="k-nn", nclosest=8)
+job = mir.Job(grid=[1, 1], interpolation="{type: k-nn, k: 8, nearest-method: nclosest}")
+job = mir.Job(grid=[1, 1], interpolation="k-nn", nclosest=8, nearest_method="nclosest")
 print(job.json)
 
 # all types, by type alone or with options
@@ -34,7 +34,7 @@ for interpolation in [
     mir.interpolation.healpix_resample,
     mir.Interpolation(type="healpix-statistics", statistics="mean"),
     mir.interpolation.nn,
-    mir.Interpolation(type="k-nn", k=8),
+    mir.Interpolation(type="k-nn", k=8, nearest_method="nclosest"),
     mir.Interpolation(type="voronoi-statistics", statistics="minimum"),
     mir.interpolation.structured_bilinear,
     mir.interpolation.structured_bicubic,

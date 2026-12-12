@@ -36,9 +36,9 @@
 #include "mir/lsm/NamedLSM.h"
 #include "mir/method/Method.h"
 #include "mir/method/fe/FiniteElement.h"
+#include "mir/method/knn/Pick.h"
 #include "mir/method/knn/distance/DistanceWeighting.h"
 #include "mir/method/knn/distance/DistanceWeightingWithLSM.h"
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/method/nonlinear/NonLinear.h"
 #include "mir/output/MIROutput.h"
 #include "mir/param/ConfigurationWrapper.h"
@@ -143,8 +143,8 @@ struct MIR : MIRTool {
             "same", "Interpolate to the same grid type as the first GRIB message in file"));
         options_.push_back(new SimpleOption<bool>("filter", "Interpolation filter, keeping the same input grid type"));
 
-        options_.push_back(new FactoryOption<method::knn::pick::PickFactory>(
-            "nearest-method", "Neighbour picking method, used by k-nearest methods"));
+        options_.push_back(new FactoryOption<method::knn::Pick>("nearest-method",
+                                                                "Neighbour picking method, used by k-nearest methods"));
         options_.push_back(new SimpleOption<size_t>(
             "nclosest", "Number of points neighbours to weight (k), used by k-nearest methods"));
         options_.push_back(new SimpleOption<double>(

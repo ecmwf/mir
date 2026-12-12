@@ -29,8 +29,13 @@ static void init() {
 
 
 DistanceWeightingWithLSM::DistanceWeightingWithLSM(const param::MIRParametrisation& parametrisation) {
-    std::string name = "nearest-lsm-with-lowest-index";
+    std::string name = "nearest-lsm";
     parametrisation.get("distance-weighting-with-lsm", name);
+
+    // the same, as neighbours as near are by index of their search (see NearestLSM)
+    if (name == "nearest-lsm-with-lowest-index") {
+        name = "nearest-lsm";
+    }
 
     if (!DistanceWeightingWithLSMFactory::has(name)) {
         DistanceWeightingWithLSMFactory::list(Log::error()

@@ -27,8 +27,8 @@ static const auto B{
     R"({"type":"bilinear","non-linear":["missing-if-heaviest-missing"],"finite-element-validate-mesh":false,"finite-element-projection-fail":"missing-value"})"};
 static const auto NN{
     R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-weighting":"inverse-distance-weighting-squared"})"};
-static const auto NN5{
-    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","nclosest":5,"distance-weighting":"inverse-distance-weighting-squared"})"};
+static const auto NN2{
+    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-tolerance":2,"distance-weighting":"inverse-distance-weighting-squared"})"};
 static const auto GBA{R"({"type":"grid-box-average","non-linear":["missing-if-heaviest-missing"]})"};
 static const auto GBMAX{
     R"({"type":"grid-box-statistics","non-linear":["missing-if-heaviest-missing"],"interpolation-statistics":"maximum"})"};
@@ -102,11 +102,12 @@ CASE("interpolationSpec") {
         for (const auto& test : std::vector<test_t>{
                  {"linear", "finite-element-validate-mesh: true"},
                  {"bilinear", "finite_element_validate_mesh: true"},
-                 {"nearest-neighbour", "nclosest: 5"},
-                 {"k-nearest", "nclosest: 8"},
+                 {"nearest-neighbour", "distance-tolerance: 2"},
+                 {"k-nearest", "nearest-method: nclosest, nclosest: 8"},
                  {"grid-box-average", "non-linear: [missing-if-all-missing]"},
                  {"grid-box-statistics", "interpolation-statistics: minimum"},
                  {"voronoi-statistics", "interpolation-statistics: mean"},
+                 {"voronoi-statistics", "distance-tolerance: 2"},
                  {"healpix-resample", "non-linear: [missing-if-all-missing]"},
                  {"healpix-statistics", "interpolation-statistics: minimum"},
                  {"structured-bilinear", "interpolation-matrix-free: false"},
@@ -162,8 +163,9 @@ CASE("interpolationSpec") {
                  {"nearest-neighbour", NN, "nn"},
                  {"nearest-neighbour", NN, "{type: nearest-neighbor, dummy: 4}"},
                  {"nearest-neighbour", NN, "{type: nearest-neighbor, nclosest: 4}"},
+                 {"nearest-neighbour", NN, "{type: nn, nclosest: 5}"},  // the nearest, whatever nclosest
 
-                 {NN5, NN5, "{type: nn, nclosest: 5}"},
+                 {NN2, NN2, "{type: nn, distance-tolerance: 2}"},
 
                  {"grid-box-average", GBA, "grid-box-average"},
                  {"grid-box-average", GBA, "{type: grid-box-average, dummy: -1}"},
@@ -355,7 +357,7 @@ CASE("Method comparison, hash and print") {
                  {"grid-box-average", "{type: grid-box-average, pole-displacement-in-degree: 1}",
                   "GridBoxMethod[type=grid-box-average,"},
                  {"healpix-resample", "{type: healpix-resample, lsm-weight-adjustment: 0.5}", "HEALPixResample["},
-                 {"restructure", "{type: restructure, nclosest: 2}", "Restructure["},
+                 {"restructure", "{type: restructure, distance-tolerance: 2}", "Restructure["},
              }) {
             auto a = make(test.spec);
             auto b = make(test.spec);
