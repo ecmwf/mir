@@ -18,6 +18,7 @@
 
 #include "mir/method/knn/pick/NClosestOrNearest.h"
 #include "mir/method/knn/pick/Pick.h"
+#include "mir/param/DefaultParametrisation.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
@@ -34,6 +35,12 @@ namespace mir::method {
 
 
 static const std::string RESTRUCTURE{"restructure"};
+
+
+// only the nearest output point is used, so only it is picked (the tolerance as other picks')
+Restructure::Restructure(const param::MIRParametrisation& param) :
+    MethodWeighted(param),
+    pick_(1, param::DefaultParametrisation::instance().get_value<double>("distance-tolerance", param)) {}
 
 
 void Restructure::hash(eckit::MD5& md5) const {
@@ -72,9 +79,22 @@ void Restructure::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, con
     } np(tree, Latitude::NORTH_POLE.value(), !out.includesNorthPole()),
         sp(tree, Latitude::SOUTH_POLE.value(), !out.includesSouthPole());
 
-    // output point (row) to input point (column), unassigned rows are set to missing value
+    // output point (row) to input point (column), unassigned rows are set to missing value; at most one triplet per
+    // input point, plus the poles' coincident points
     std::vector<WeightMatrix::Triplet> triplets;
-    triplets.reserve(Nc + np.size() + sp.size());  // for efficiency
+    triplets.reserve(Nc + np.size() + sp.size());
+
+    // the first input point picking a pole assigns all its coincident output points
+    auto assign_pole = [&triplets](PolePoints& pole, size_t r, size_t c) {
+        if (pole.is_assigned || pole.count(r) == 0) {
+            return false;
+        }
+        pole.is_assigned = true;
+        for (const auto p : pole) {
+            triplets.emplace_back(p, c, 1.);
+        }
+        return true;
+    };
 
     {
         trace::ProgressTimer progress("Locating", Nc, {"point"});
@@ -98,24 +118,8 @@ void Restructure::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, con
             const auto r = closest.front().payload();
             ASSERT(r < Nr);
 
-            if (!np.is_assigned) {
-                if (np.count(r) != 0) {
-                    np.is_assigned = true;
-                    for (const auto p : np) {
-                        triplets.emplace_back(p, c, 1.);
-                    }
-                    continue;
-                }
-            }
-
-            if (!sp.is_assigned) {
-                if (sp.count(r) != 0) {
-                    sp.is_assigned = true;
-                    for (const auto p : sp) {
-                        triplets.emplace_back(p, c, 1.);
-                    }
-                    continue;
-                }
+            if (assign_pole(np, r, c) || assign_pole(sp, r, c)) {
+                continue;
             }
 
             triplets.emplace_back(r, c, 1.);
