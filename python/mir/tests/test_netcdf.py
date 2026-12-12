@@ -81,7 +81,7 @@ def test_regular_ll_global_order(tmp_path, lat, order):
     grid = mir.Grid(field.grid)
     assert grid.shape == (9, 18)
 
-    glat, glon = grid.to_latlons()
+    glat, glon = grid.latlons()
     assert np.allclose(glat[:: LON_20.size], lat)
     assert np.allclose(glon[: LON_20.size], LON_20)
 
