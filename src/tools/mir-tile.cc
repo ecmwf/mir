@@ -12,8 +12,11 @@
 
 #include "eckit/exception/Exceptions.h"
 #include "eckit/geo/Grid.h"
+#include "eckit/geo/grid/Reduced.h"
+#include "eckit/geo/grid/Regular.h"
 #include "eckit/geo/grid/reduced/HEALPix.h"
 #include "eckit/geo/order/HEALPix.h"
+#include "eckit/geo/order/RegularScan.h"
 #include "eckit/log/JSON.h"
 #include "eckit/option/CmdArgs.h"
 #include "eckit/option/FactoryOption.h"
@@ -234,6 +237,21 @@ std::vector<Tile> tiles_leopardi(const Crop& crop, size_t N) {
 }
 
 
+// Whether the grid is in the default order of its kind (HEALPix: ring; regular and reduced grids: their default scan)
+bool default_order(const eckit::geo::Grid& grid) {
+    if (dynamic_cast<const eckit::geo::grid::reduced::HEALPix*>(&grid) != nullptr) {
+        return grid.order() == eckit::geo::order::HEALPix::order_default();
+    }
+    if (const auto* reduced = dynamic_cast<const eckit::geo::grid::Reduced*>(&grid); reduced != nullptr) {
+        return reduced->scan().is_default();
+    }
+    if (dynamic_cast<const eckit::geo::grid::Regular*>(&grid) != nullptr) {
+        return grid.order() == eckit::geo::order::RegularScan::order_default();
+    }
+    return true;  // the points as given (e.g. unstructured)
+}
+
+
 // Bounding box of a pixel (nested order)
 util::BoundingBox healpix_nested_pixel_bbox(size_t Nside, size_t pixel) {
     // from eckit::geo
@@ -340,6 +358,12 @@ void MIRTile::execute(const eckit::option::CmdArgs& args) {
 
     std::unique_ptr<const eckit::geo::Grid> grid(eckit::geo::GridFactory::make_from_string(gridspec));
     ASSERT(grid);
+
+    // tile indices and coordinates are of the points as iterated, in the default order of the grid
+    if (tiling != "healpix-nested" && !default_order(*grid)) {
+        throw exception::UserError("mir-tile: grids in a non-default order ('" + grid->order() +
+                                   "') are not supported, but by --tile=healpix-nested");
+    }
 
     // grid representation (for area cropping)
     std::unique_ptr<input::MIRInput> in(new input::GridSpecInput(gridspec));
