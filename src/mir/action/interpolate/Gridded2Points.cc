@@ -18,10 +18,8 @@ namespace mir::action::interpolate {
 
 
 Gridded2Points::Gridded2Points(const param::MIRParametrisation& param) : Gridded2UnrotatedGrid(param) {
-    ASSERT_MSG(parametrisation().userParametrisation().get("latitudes", latitudes_) &&
-                   parametrisation().userParametrisation().get("longitudes", longitudes_) && !latitudes_.empty() &&
-                   latitudes_.size() == longitudes_.size(),
-               "Gridded2Points: requires 'latitudes' and 'longitudes', non-empty and of the same size");
+    repres::UnstructuredGrid::points(parametrisation().userParametrisation(), latitudes_, longitudes_,
+                                     "Gridded2Points");
 }
 
 
