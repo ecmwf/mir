@@ -94,6 +94,7 @@ public:
     void fillJob(api::MIRJob&) const;
 
     /// The grid (eckit::geo), by default built from fillSpec
+    /// @note fillSpec (of this or a derived class) must not use grid() or spec(), as the build would re-enter itself
     virtual const eckit::geo::Grid& grid() const;
 
     const Spec& spec() const;
