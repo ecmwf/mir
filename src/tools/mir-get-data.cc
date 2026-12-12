@@ -102,7 +102,7 @@ struct CoordinatesFromRepresentation : Coordinates {
 
         const auto& points = rep.canonicalGrid();
         for (auto it = points.cbegin(); it; ++it) {
-            const auto& P(std::get<PointLonLat>(*it));
+            const auto P         = std::get<PointLonLat>(*it);  // a copy: *it is a temporary
             lats_.at(it.index()) = P.lat();
             lons_.at(it.index()) = P.lon();
         }
@@ -246,12 +246,11 @@ const neighbours_t& getNeighbours(const PointLonLat& p, size_t n, const repres::
         return cached->second;
     }
 
-    const auto pt = util::Earth::_convertSphericalToCartesian(p);
-
+    // (lon, lat), converted by the search on its figure (the representation's)
     const auto sptree = util::make_search(param, rep);
 
     neighbours_t closest;
-    closest = sptree->search_knn(pt, n);
+    closest = sptree->search_knn(p, n);
     ASSERT(n == closest.size());
 
     return (cache[key] = std::move(closest));
@@ -328,7 +327,7 @@ void MIRGetData::execute(const eckit::option::CmdArgs& args) {
             if (!atlas && !ecc && (nclosest == 0)) {
                 const auto& points = rep->canonicalGrid();
                 for (auto it = points.cbegin(); it; ++it) {
-                    const auto& P(std::get<PointLonLat>(*it));
+                    const auto P = std::get<PointLonLat>(*it);  // a copy: *it is a temporary
                     log << "\t" << P.lat() << '\t' << P.lon() << '\t' << values.at(it.index()) << std::endl;
                 }
 
