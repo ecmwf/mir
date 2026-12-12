@@ -46,6 +46,7 @@ void Cressman::operator()(size_t ip, const Point3& point,
     }
 
     // no neighbours within the radius: the nearest neighbour (the first), so every output point is interpolated
+    // (before, left missing)
     if (!eckit::types::is_strictly_greater(sum, 0.)) {
         triplets.emplace_back(ip, neighbours.front().payload(), 1.);
         return;
