@@ -116,8 +116,9 @@ void Gaussian::correctSouthNorth(double& s, double& n, bool in) const {
         // extend 'outwards': don't change, it's already above the Gaussian latitudes
     }
     else {
+        // above the first latitude, but within PointLonLat::EPS of it: it
         auto best = std::lower_bound(lats.rbegin(), lats.rend(), n);
-        n         = *best;
+        n         = best != lats.rend() ? *best : lats.front();
     }
 
     if (same && in) {
@@ -140,8 +141,9 @@ void Gaussian::correctSouthNorth(double& s, double& n, bool in) const {
         // extend 'outwards': don't change, it's already below the Gaussian latitudes
     }
     else {
+        // below the last latitude, but within PointLonLat::EPS of it: it
         auto best = std::lower_bound(lats.begin(), lats.end(), s, [](double l1, double l2) { return l1 > l2; });
-        s         = *best;
+        s         = best != lats.end() ? *best : lats.back();
     }
 
     ASSERT(!lt(n, s));
