@@ -171,6 +171,20 @@ def test_select_indices(simple, in_features, out_features, rows):
     np.testing.assert_array_equal(result.toarray(), expected)
 
 
+def test_select_indices_tuples(simple):
+    # tuples as lists (a tuple would index several axes)
+    np.testing.assert_array_equal(
+        _select_indices(simple, (1, 3), (0, 1), atol=0).toarray(),
+        _select_indices(simple, [1, 3], [0, 1], atol=0).toarray(),
+    )
+
+
+@pytest.mark.parametrize("in_features, out_features", [([-1], []), ([], [-1]), ([4], []), ([], [3])])
+def test_select_indices_out_of_range_raises(simple, in_features, out_features):
+    with pytest.raises(ValueError):
+        _select_indices(simple, in_features, out_features, atol=0)
+
+
 def test_select_indices_drops_approximately_zero_weights():
     m = sparse.csr_array([[1.0, 1e-15], [0.0, 1e-15]])
 
