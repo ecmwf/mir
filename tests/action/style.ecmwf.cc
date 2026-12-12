@@ -53,7 +53,7 @@ CASE("ecmwf style, spectral (T1279), intermediate grid") {
         auto actions = plan(T1279, job.set("grid", "{grid:O320,area:[60,-10,30,40]}"));
         EXPECT_EQUAL(actions.size(), 3);
         EXPECT_EQUAL(actions[0], "ShTruncate[truncation=639]");
-        EXPECT(starts(actions[1], "ShToGridSpec[type=local,cropping=BoundingBox[") &&
+        EXPECT(starts(actions[1], "ShToGridSpec[type=mp,cropping=BoundingBox[") &&
                contains(actions[1], R"(gridspec={"grid":"O320"})"));
         EXPECT(starts(actions[2], "Save["));
     }

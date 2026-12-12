@@ -27,8 +27,8 @@ namespace mir::action::transform {
 
 ShVodToUV::ShVodToUV(const param::MIRParametrisation& param) : Action(param) {
 
-    // use the 'local' spectral transforms
-    std::string type = "local";
+    // use the 'mp' spectral transforms
+    std::string type = "mp";
     parametrisation().get("atlas-trans-type", type);
 
     if (!atlas::trans::Trans::hasBackend(type)) {

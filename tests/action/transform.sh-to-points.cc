@@ -35,7 +35,7 @@ CASE("transform.sh-*-to-points, properties") {
     auto b = make("{type: transform.sh-vod-to-uv-points, " + POINTS + "}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToPoints");
-    EXPECT(contains(str(*a), "ShToPoints[type=local") && contains(str(*a), ",points=6]"));
+    EXPECT(contains(str(*a), "ShToPoints[type=mp") && contains(str(*a), ",points=6]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("uid":")"));
     EXPECT(a->json_str(false) !=

@@ -38,7 +38,7 @@ CASE("transform.sh-*-to-rotated-namedgrid, properties") {
     auto b = make_checked("{type: transform.sh-vod-to-uv-rotated-namedgrid, grid: O16, rotation: [-40, 22]}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToRotatedNamedGrid");
-    EXPECT(contains(str(*a), "ShToRotatedNamedGrid[type=local") && contains(str(*a), ",grid=O16,rotation="));
+    EXPECT(contains(str(*a), "ShToRotatedNamedGrid[type=mp") && contains(str(*a), ",grid=O16,rotation="));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("grid":"O16","rotation":[-40,22])"));
 

@@ -67,7 +67,7 @@ CASE("transform.sh-*-to-reduced-gg-pl-given, properties") {
     auto b = make_checked("{type: transform.sh-vod-to-uv-reduced-gg-pl-given, " + O4_PL + "}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToReducedGGPLGiven");
-    EXPECT(contains(str(*a), "ShToReducedGGPLGiven[type=local") && contains(str(*a), ",pl=8]"));
+    EXPECT(contains(str(*a), "ShToReducedGGPLGiven[type=mp") && contains(str(*a), ",pl=8]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("pl":[20,24,28,32,32,28,24,20])"));
 

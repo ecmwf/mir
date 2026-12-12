@@ -44,7 +44,7 @@ CASE("transform.sh-*-to-rotated-reduced-gg-pl-given, properties") {
         "[-40, 22]}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToRotatedReducedGGPLGiven");
-    EXPECT(contains(str(*a), "ShToRotatedReducedGGPLGiven[type=local") && contains(str(*a), ",pl=8,rotation="));
+    EXPECT(contains(str(*a), "ShToRotatedReducedGGPLGiven[type=mp") && contains(str(*a), ",pl=8,rotation="));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("pl":[20,24,28,32,32,28,24,20],"rotation":[-40,22])"));
 

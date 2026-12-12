@@ -56,7 +56,7 @@ CASE("transform.sh-*-to-namedgrid, properties") {
     auto b = make_checked("{type: transform.sh-vod-to-uv-namedgrid, grid: O16}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToNamedGrid");
-    EXPECT(contains(str(*a), "ShToNamedGrid[type=local") && contains(str(*a), ",grid=O16]"));
+    EXPECT(contains(str(*a), "ShToNamedGrid[type=mp") && contains(str(*a), ",grid=O16]"));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("grid":"O16")"));
 
