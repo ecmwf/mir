@@ -213,6 +213,48 @@ CASE("Packing") {
             }
         }
     }
+
+
+    SECTION("compatibility=adjust-spectral-packing") {
+        // spectral simple packing, requested or as the input's, is encoded as complex; gridded packing is as requested
+        param::SimpleParametrisation spectral_simple;
+        spectral_simple.set(
+            "input",
+            "{artificialInput:constant,constant:0.,accuracy:16,truncation:1279,edition:1,packing:simple,"
+            "spectral:true}");
+
+        // the packing type encoded (fill), or 0 if the input's
+        auto packing_type = [](const grib::Packing& pack) {
+            grib_info info;
+            pack.fill(nullptr, info);
+            return info.packing.packing == CODES_UTIL_PACKING_USE_PROVIDED ? info.packing.packing_type : 0L;
+        };
+
+        api::MIRJob job;
+        job.set("packing", "simple");
+
+        // without the compatibility, as the input's
+        std::unique_ptr<grib::Packing> pack(grib::Packing::build(*Combine(job, spectral_simple).param));
+        check_packing_edition_bits(*pack);
+        EXPECT_EQUAL(packing_type(*pack), 0L);
+
+        job.set("compatibility", "adjust-spectral-packing");
+
+        // spectral simple packing of the input, as complex
+        pack.reset(grib::Packing::build(*Combine(job, spectral_simple).param));
+        check_packing_edition_bits(*pack, "simple");
+        EXPECT_EQUAL(packing_type(*pack), long(CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX));
+
+        // spectral simple packing requested of other input, as complex
+        pack.reset(grib::Packing::build(*Combine(job, fields["spectral_complex, edition=1"]).param));
+        check_packing_edition_bits(*pack, "simple");
+        EXPECT_EQUAL(packing_type(*pack), long(CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX));
+
+        // gridded simple packing, not adjusted (as the input's)
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=1"]).param));
+        check_packing_edition_bits(*pack);
+        EXPECT_EQUAL(packing_type(*pack), 0L);
+    }
 }
 
 
