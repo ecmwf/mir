@@ -319,6 +319,11 @@ struct Simple : Packing {
     Simple(const std::string& name, const param::MIRParametrisation& param) : Packing(name, param) {
         if (!gridded()) {
             Log::warning() << "packing=simple: only supports gridded data" << std::endl;
+
+            // a compatibility adjusting spectral simple packing applies to input packed so too
+            if (compatibility_.packing_type("spectral_simple") != "spectral_simple") {
+                definePacking_ = true;
+            }
         }
     }
 
