@@ -72,6 +72,34 @@ CASE("space_view (GRIB): points as the scanning, element diagonal") {
 }
 
 
+CASE("space_view (GRIB): element diagonal about the sub-satellite point, of any sector") {
+    // the reference element is at the sub-satellite point (Xp, Yp), not at the sector's first grid point (Xo, Yo):
+    // the same diagonal for any sector of the disc, about 20 central elements (dx=3622: about 3 km apart)
+    const keys_t disc{{"Nx", 16},      {"Ny", 16},      {"dx", 3622},    {"dy", 3622},
+                      {"Xp", 1856000}, {"Yp", 1856000}, {"Nr", 6610700}, {"shapeOfTheEarth", 6}};
+
+    const std::vector<keys_t> sectors{
+        {{"Xo", 1500}, {"Yo", 1700}},  // near the centre
+        {{"Xo", 2400}, {"Yo", 1200}},  // east
+        {{"Xo", 0}, {"Yo", 0}},        // the corner of the disc
+    };
+
+    std::vector<double> diagonals;
+    for (const auto& sector : sectors) {
+        RepresentationHandle repres(representation(message("space_view", disc + sector)));
+
+        double d = 0.;
+        EXPECT(repres->getLongestElementDiagonal(d));
+        EXPECT(std::isfinite(d));
+        diagonals.push_back(d);
+    }
+
+    for (const auto& d : diagonals) {
+        EXPECT(60e3 < d && d < 110e3);
+        EXPECT(std::abs(d - diagonals.front()) < 1e-9 * diagonals.front());
+    }
+}
+
 }  // namespace mir::repres::tests
 
 
