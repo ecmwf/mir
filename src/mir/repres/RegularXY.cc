@@ -571,11 +571,12 @@ class SpaceView final : public RegularXYDecodedOnly {
 public:
     explicit SpaceView(const param::MIRParametrisation& param) : RegularXYDecodedOnly(param) {
         // longest element diagonal, a multiple of a reference central element diagonal (avoiding distortion), about
-        // the sub-satellite point (the projection origin)
+        // the sub-satellite point (the projection origin), on the grid at the false easting/northing
         const auto dx = grid().dx();
         const auto dy = grid().dy();
-        const auto a  = lonlat(-dx / 2., dy / 2.);
-        const auto b  = lonlat(dx / 2., -dy / 2.);
+        const auto f  = grid().false_xy();
+        const auto a  = lonlat(f.X() - dx / 2., f.Y() + dy / 2.);
+        const auto b  = lonlat(f.X() + dx / 2., f.Y() - dy / 2.);
 
         longestElementDiagonal_ =
             20. * util::Earth::distance(::atlas::PointLonLat(a[0], a[1]), ::atlas::PointLonLat(b[0], b[1]));
