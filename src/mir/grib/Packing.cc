@@ -105,8 +105,9 @@ bool Packing::printParametrisation(std::ostream& out) const {
 
 
 void Packing::fillEdition(grib_info& info) const {
-    // the edition, if requested (even if as the input's)
-    if (user_edition_ && edition_ != 0) {
+    // the edition, if requested (even if as the input's) or of the packing (e.g. ccsds, GRIB2 only), so the
+    // representation fills the keys of the edition encoded
+    if ((user_edition_ || defineEdition_) && edition_ != 0) {
         info.packing.editionNumber = edition_;
     }
 }
