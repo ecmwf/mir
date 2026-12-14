@@ -5,6 +5,7 @@
 #include "mir/repres/Representation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -315,17 +316,28 @@ const Representation* Representation::globalise(data::MIRField& field) const {
     }
 
     // this representation's points (as the values), then the points of a global grid outside its domain (missing),
-    // geographic (rotated, if so)
+    // geographic (rotated, if so); a projection can define points that aren't on the Earth's surface (space_view,
+    // beyond the visible disc): these are skipped (not finite), and the values taken by each point's index
     const auto n = numberOfPoints();
 
-    std::vector<double> latitudes(n);
-    std::vector<double> longitudes(n);
+    std::vector<size_t> index;
+    std::vector<double> latitudes;
+    std::vector<double> longitudes;
+    index.reserve(n);
+    latitudes.reserve(n);
+    longitudes.reserve(n);
+
     for (const std::unique_ptr<Iterator> it(iterator()); it->next();) {
         const auto& p = it->pointRotated();
         ASSERT(it->index() < n);
-        latitudes[it->index()]  = p[0];
-        longitudes[it->index()] = p[1];
+        if (std::isfinite(p[0]) && std::isfinite(p[1])) {
+            index.push_back(it->index());
+            latitudes.push_back(p[0]);
+            longitudes.push_back(p[1]);
+        }
     }
+
+    const auto valid = index.size();
 
     const auto dom = geographicDomain();
 
@@ -339,7 +351,7 @@ const Representation* Representation::globalise(data::MIRField& field) const {
     }
 
     const auto size = latitudes.size();
-    if (size == n) {
+    if (size == valid) {
         return nullptr;
     }
 
@@ -348,7 +360,9 @@ const Representation* Representation::globalise(data::MIRField& field) const {
         ASSERT(values.size() == n);
 
         MIRValuesVector newvalues(size, field.missingValue());
-        std::copy(values.begin(), values.end(), newvalues.begin());
+        for (size_t k = 0; k < valid; ++k) {
+            newvalues[k] = values[index[k]];
+        }
 
         field.update(newvalues, i);
     }
