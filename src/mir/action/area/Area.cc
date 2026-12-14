@@ -4,6 +4,7 @@
 
 #include "mir/action/area/Area.h"
 
+#include <cmath>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -59,7 +60,14 @@ void Area::apply(const repres::Representation& repres, util::BoundingBox& bbox, 
     // points either projected (rotated) or of the grid frame (unrotated)
     const auto& points = projection ? repres.canonicalGrid() : repres.canonicalGridUnrotated();
     for (auto it = points.cbegin(); it; ++it) {
-        const PointLatLon point{std::get<PointLonLat>(*it)};
+        // a projection can define points that aren't on the Earth's surface (space_view, beyond the visible disc):
+        // these are skipped (not finite), the others kept by their index
+        const auto& p = std::get<PointLonLat>(*it);
+        if (!std::isfinite(p.lat()) || !std::isfinite(p.lon())) {
+            continue;
+        }
+
+        const PointLatLon point{p};
 
         if (bbox.contains(point)) {
             const Latitude& lat = point.lat();
