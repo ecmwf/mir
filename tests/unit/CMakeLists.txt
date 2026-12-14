@@ -50,7 +50,7 @@ if(mir_HAVE_NETCDF)
     list(APPEND TESTS interpolation_netcdf)
 endif()
 
-if(atlas_HAVE_PROJ)
+if(eckit_HAVE_PROJ)
     list(APPEND TESTS space_view)
 endif()
 
