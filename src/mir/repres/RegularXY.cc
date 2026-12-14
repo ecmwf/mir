@@ -14,6 +14,7 @@
 #include "eckit/geo/Grid.h"
 #include "eckit/geo/Projection.h"
 #include "eckit/geo/Range.h"
+#include "eckit/geo/eckit_geo_config.h"
 #include "eckit/geo/figure/Earth.h"
 #include "eckit/parser/YAMLParser.h"
 #include "eckit/spec/Custom.h"
@@ -148,6 +149,10 @@ CustomSpec* make_spec(const param::MIRParametrisation& param, std::unique_ptr<Cu
     // by the keys of a typed grid: the projection (PROJ, or by type) and the first point
     auto proj = std::make_unique<CustomSpec>();
     if (std::string str; param.get("proj", str) && !str.empty()) {
+        if (!eckit_HAVE_PROJ) {
+            throw exception::UserError("RegularXY: projection by PROJ string ('" + str +
+                                       "') requires PROJ, which mir is built without (as eckit::geo)");
+        }
         proj->set("type", "proj");
         proj->set("target", str);
     }

@@ -8,9 +8,13 @@ set(CXX_TESTS
     reduced_gg
     regular_gg
     regular_ll
-    regular_xy
     rotated_ll
     unstructured_grid)
+
+# projected grids, as PROJ (optional)
+if(eckit_HAVE_PROJ)
+    list(APPEND CXX_TESTS regular_xy)
+endif()
 
 foreach(_t ${CXX_TESTS})
     ecbuild_add_test(
@@ -31,8 +35,8 @@ set(TESTS
     geopoints_to_regular_ll.geopoints-xyv.001.test
     geopoints_to_regular_ll.geopoints-xyv.002.test
     lambert_azimuthal_equal_area_to_lambert_azimuthal_equal_area.area.test
-    polar_stereographic_to_regular_ll.regrid.001.test
-    polar_stereographic_to_regular_ll.regrid.002.test
+    polar_stereographic_to_regular_ll.regrid.001.proj.test
+    polar_stereographic_to_regular_ll.regrid.002.proj.test
     reduced_gg_to_healpix.grid-box-average-accuracy.test
     reduced_gg_to_lambert.regrid.test
     reduced_gg_to_lambert_azimuthal_equal_area.regrid.test

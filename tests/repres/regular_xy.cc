@@ -9,6 +9,7 @@
 
 #include "eckit/geo/Grid.h"
 #include "eckit/geo/Point.h"
+#include "eckit/geo/eckit_geo_config.h"
 #include "eckit/testing/Test.h"
 
 #include "mir/api/MIRJob.h"
@@ -17,6 +18,7 @@
 #include "mir/output/ArrayOutput.h"
 #include "mir/output/GribMemoryOutput.h"
 #include "mir/param/SimpleParametrisation.h"
+#include "mir/util/Atlas.h"
 #include "mir/util/BoundingBox.h"
 #include "mir/util/MeshGeneratorParameters.h"
 
@@ -27,6 +29,7 @@
 namespace mir::repres::tests {
 
 
+#if eckit_HAVE_PROJ
 CASE("projected grids (GRIB) by their gridSpec: points as PROJ") {
     // transverse_mercator (template 3.12, British National Grid), albers (template 3.31, GRS80)
     const keys_t TMERC{{"Ni", 4},
@@ -150,6 +153,7 @@ CASE("projected grids (GRIB) by their gridSpec: points as PROJ") {
         EXPECT_EQUAL(bits, 12);
     }
 }
+#endif  // eckit_HAVE_PROJ
 
 
 CASE("typed grids (lambert, lambert_azimuthal_equal_area, polar_stereographic)") {
@@ -190,7 +194,8 @@ CASE("typed grids (lambert, lambert_azimuthal_equal_area, polar_stereographic)")
 
             util::MeshGeneratorParameters mesh;
             repres->fillMeshGen(mesh);
-            EXPECT_EQUAL(mesh.meshGenerator_, "structured");
+            EXPECT_EQUAL(mesh.meshGenerator_,
+                         std::string(::atlas::projection::ProjectionFactory::has("proj") ? "structured" : "delaunay"));
 
             // the first point (top left), and the scanning
             std::unique_ptr<Iterator> it(repres->iterator());
@@ -391,12 +396,17 @@ CASE("RegularXY: by PROJ string, or by gridSpec only") {
         param.set("Ni", 3L);
         param.set("Nj", 2L);
 
+#if eckit_HAVE_PROJ
         RepresentationHandle repres(RepresentationFactory::build(param));
         EXPECT_EQUAL(repres->numberOfPoints(), 6);
         EXPECT_EQUAL(count(*repres), 6);
 
         grib_info info;
         EXPECT_THROWS_AS(repres->fillGrib(info), exception::FunctionalityNotSupported);
+#else
+        // without PROJ, a clear error
+        EXPECT_THROWS_AS(RepresentationFactory::build(param), exception::UserError);
+#endif
     }
 
 
