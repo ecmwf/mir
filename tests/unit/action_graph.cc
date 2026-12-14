@@ -3,7 +3,9 @@
 
 
 #include <memory>
+#include <sstream>
 
+#include "eckit/log/JSON.h"
 #include "eckit/testing/Test.h"
 
 #include "mir/action/area/AreaCropper.h"
@@ -97,6 +99,29 @@ CASE("ActionGraph") {
     }
 }
 
+
+CASE("ActionGraph grid plan of nodes that didn't run") {
+    // nodes not run (e.g. after a failure the watcher let the job continue past) have no grid: null, not an error
+    std::unique_ptr<api::MIRWatcher> watcher(new TestWatcher());
+
+    param::RuntimeParametrisation area(param::DefaultParametrisation::instance());
+    area.set("area", "0/0/0/10");
+
+    action::ActionPlan plan(area);
+    plan.add("crop.area");
+
+    action::ActionGraph graph;
+    graph.add(plan, watcher.get());
+    graph.recordGrids();
+
+    std::ostringstream out;
+    {
+        eckit::JSON j(out);
+        graph.json_grids(j);
+    }
+
+    EXPECT(out.str().find("null") != std::string::npos);
+}
 
 }  // namespace mir::tests::unit
 
