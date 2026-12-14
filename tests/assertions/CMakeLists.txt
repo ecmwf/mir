@@ -27,14 +27,18 @@ if(MARS_SCRIPT)
             endif()
         endif()
 
+        # projected grids needing PROJ (otherwise too slow, or not supported) aren't added without it
+        if(_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ)
+            continue()
+        endif()
+
         target_from_path("${_t}" target)
         ecbuild_add_test(
             TARGET      ${target}
             COMMAND     mir-test.sh
             ARGS        ${_t}
             ENVIRONMENT ${_testEnvironment})
-        if((_t MATCHES "[.]fail[.]") OR
-           (_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ))
+        if(_t MATCHES "[.]fail[.]")
             set_tests_properties(${target} PROPERTIES WILL_FAIL TRUE)
         endif()
     endforeach()
