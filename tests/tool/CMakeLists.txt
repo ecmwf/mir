@@ -13,7 +13,7 @@ foreach(_t ${test_files})
         ARGS        ${_t}
         ENVIRONMENT ${_testEnvironment})
     if((_t MATCHES "[.]fail$") OR
-       (_t MATCHES "[.]proj[.]" AND NOT atlas_HAVE_PROJ))
+       (_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ))
         set_tests_properties(${_t} PROPERTIES WILL_FAIL TRUE)
     endif()
 endforeach()
