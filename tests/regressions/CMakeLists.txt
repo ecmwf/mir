@@ -25,7 +25,7 @@ endforeach()
 # <gridType>_to_<gridType>.<name>[.<labels>].test, labels:
 # - .lsm. and .proj. need the bundled land-sea masks and PROJ (otherwise not added)
 # - .tesselation. needs atlas' feature TESSELATION, to triangulate unstructured grids (otherwise not added)
-# - .slow. (ctest label slow), .fail. expected to fail
+# - .slow. (ctest label slow), .fail. expected to fail (passing if mir fails, see mir-test.sh.in)
 # - .x: with the configuration files in config/
 set(TESTS
     geopoints_to_regular_ll.geopoints-xyv.001.test
@@ -158,10 +158,10 @@ set(TESTS
     sh_to_sh.bandpass.test
     sh_to_sh.cesaro-cesaro-k.test
     sh_to_sh.ieee.test
-    sh_to_sh.simple.001.fail.test
-    sh_to_sh.simple.002.fail.test
-    sh_to_sh.simple.003.fail.test
-    sh_to_sh.simple.004.fail.test
+    sh_to_sh.simple.001.test
+    sh_to_sh.simple.002.test
+    sh_to_sh.simple.003.test
+    sh_to_sh.simple.004.test
     sh_to_sh.truncation-simple.001.fail.test
     sh_to_sh.truncation-simple.002.fail.test
     sh_to_sh.truncation.001.test
@@ -215,10 +215,6 @@ foreach(_t ${TESTS})
         ARGS        ${CMAKE_CURRENT_SOURCE_DIR}/${_t}
         LABELS      ${_labels}
         ENVIRONMENT ${_environment})
-
-    if(_t MATCHES "[.]fail[.]")
-        set_tests_properties(${target} PROPERTIES WILL_FAIL TRUE)
-    endif()
 endforeach()
 
 # disabled meanwhile: of references pinned before the eckit::geo bounding boxes of the west as given and exact fractions, re-pinned with the GRIB geometry by gridSpec

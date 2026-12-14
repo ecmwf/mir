@@ -9,6 +9,8 @@
 #   # grid-plan       reference, as --dump-grid-plan-file
 #   # grib_get        assertions, key=value of the output (values[N]=value for the N-th value)
 #
+# Tests named .fail. are expected to fail: they pass if mir or a check fails, and fail if all succeed
+#
 # MIR_TESTS_DRYRUN (quick check, if set and not 0): by dry run, the action plan only (tests expected to fail aren't checked)
 
 set -eaux
@@ -69,7 +71,7 @@ then
     if [[ "$test_file" =~ [.]fail[.] ]]
     then
         echo "dry run: expected to fail (by execution), not checked" 1>&2
-        exit 1
+        exit 0
     fi
     dryrun=1
     rm -f grid-plan.${t}.reference
@@ -83,22 +85,35 @@ dumps=
 [[ $dryrun -eq 0 ]] || dumps="$dumps --dryrun"
 
 eval options=\"$options\"
-env $env $mir $dumps $options $(pwd)/data.in.$t $(pwd)/data.out.$t
-# For some reason set -e does not trigger
-[[ $? -eq 0 ]] || exit 1
+
+expected_failure=0
+[[ ! "$test_file" =~ [.]fail[.] ]] || expected_failure=1
+
+# a failure (of mir or a check): the end of a test expected to fail, else an error
+failed() {
+    echo "$1" 1>&2
+    if [[ $expected_failure -eq 1 ]]
+    then
+        echo "failed, as expected"
+        exit 0
+    fi
+    exit 1
+}
+
+env $env $mir $dumps $options $(pwd)/data.in.$t $(pwd)/data.out.$t || failed "mir failed"
 
 checks=0
 
 if [[ -r action-plan.${t}.reference ]]
 then
     sed "s|${tests_data_dir}|\$tests_data_dir|g" action-plan.$t > action-plan.$t.data
-    $diff action-plan.$t.data action-plan.${t}.reference
+    $diff action-plan.$t.data action-plan.${t}.reference || failed "action plan differs"
     checks=1
 fi
 
 if [[ -r grid-plan.${t}.reference ]]
 then
-    $diff grid-plan.$t grid-plan.${t}.reference
+    $diff grid-plan.$t grid-plan.${t}.reference || failed "grid plan differs"
     checks=1
 fi
 
@@ -107,18 +122,20 @@ do
     set $(echo $a | tr '=' ' ')
     if [[ $1 =~ values\[([0-9]+)\] ]]
     then
-        g=$($grib_get -wcount=1 -i ${BASH_REMATCH[1]} data.out.$t)
+        g=$($grib_get -wcount=1 -i ${BASH_REMATCH[1]} data.out.$t) || failed "$1: not found"
         g="$(echo $g | tr -d '[:space:]')"
     else
-        g=$($grib_get -wcount=1 -p $1 data.out.$t)
+        g=$($grib_get -wcount=1 -p $1 data.out.$t) || failed "$1: not found"
     fi
-    if [ "$g" != "$2" ]  # compares strings not floats
-    then
-        echo "$1: expected [$2], got [$g]" 1>&2
-        exit 1
-    fi
+    [ "$g" == "$2" ] || failed "$1: expected [$2], got [$g]"  # compares strings not floats
     checks=1
 done
+
+if [[ $expected_failure -eq 1 ]]
+then
+    echo "expected to fail, but succeeded" 1>&2
+    exit 1
+fi
 
 if [[ $checks -ne 1 ]]
 then
