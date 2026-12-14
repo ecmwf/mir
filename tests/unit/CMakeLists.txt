@@ -64,6 +64,18 @@ foreach(_t ${TESTS})
     )
 endforeach()
 
+
+# caches used from several threads (not mir's typical use): registered, disabled, run on demand
+ecbuild_add_test(
+    TARGET            mir_tests_unit_in_memory_cache_threads
+    SOURCES           in_memory_cache.threads.cc
+    LIBS              mir
+    ENVIRONMENT       ${_testEnvironment}
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(mir_tests_unit_in_memory_cache_threads PROPERTIES DISABLED TRUE)
+
+
+
 # in-memory cache capacities below the cache files footprint, per cache file loader (see cache.cc)
 foreach(_loader counted-file-io tmp-counted-shmem)
     ecbuild_add_test(

@@ -176,6 +176,8 @@ T& InMemoryCache<T>::insert(const std::string& key, T* ptr) {
 
 template <class T>
 void InMemoryCache<T>::purge() {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     auto f = footprint();
     if (f > capacity_) {
         purge(f - capacity_, true);
@@ -185,6 +187,8 @@ void InMemoryCache<T>::purge() {
 
 template <class T>
 InMemoryCacheUsage InMemoryCache<T>::footprint() const {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     InMemoryCacheUsage result;
 
     for (auto j = cache_.begin(); j != cache_.end(); ++j) {
@@ -211,13 +215,16 @@ void InMemoryCache<T>::startUsing() {
 
 template <class T>
 void InMemoryCache<T>::stopUsing(InMemoryCacheStatistics& statistics) {
-    util::lock_guard<util::recursive_mutex> lock(mutex_);
+    {
+        util::lock_guard<util::recursive_mutex> lock(mutex_);
+        ASSERT(users_);
+        users_--;
+    }
 
-    ASSERT(users_);
-    users_--;
-
+    // all caches are locked as reports and purges do (all caches, then each), so not holding this cache's lock
     checkTotalFootprint();
 
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
     statistics_.capacity_ = capacity_;
     statistics            = statistics_;
 }
@@ -248,6 +255,8 @@ const std::string& InMemoryCache<T>::name() const {
 
 template <class T>
 InMemoryCacheUsage InMemoryCache<T>::purge(const InMemoryCacheUsage& amount, bool force) {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     InMemoryCacheUsage purged;
 
     if (users_ && !force) {
