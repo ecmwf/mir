@@ -90,10 +90,15 @@ void ActionNode::recordGrids() {
 
 
 void ActionNode::json_grids(eckit::JSON& j) const {
-    ASSERT(representation_);
-
+    // a node that didn't run (it or a node before it failed, a failure the watcher let the job continue past) has no
+    // grid: null, keeping the plan's shape
     j.startList();
-    (*representation_)->spec().json(j);
+    if (representation_) {
+        (*representation_)->spec().json(j);
+    }
+    else {
+        j.null();
+    }
     graph_.json_grids(j);
     j.endList();
 }
