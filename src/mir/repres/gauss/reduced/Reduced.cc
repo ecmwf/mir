@@ -550,11 +550,14 @@ const Representation* Reduced::globalise(data::MIRField& field) const {
     // the global index of each point, by Gaussian latitude (row) and longitude (column) in the grid coordinates
     const auto& pl   = pls();
     const auto& lats = latitudes();
-    ASSERT(lats.size() == pl.size());
+
+    // a regional pl has rows without points (zeros) outside its latitudes, so the global grid isn't known
+    if (lats.size() != pl.size() || std::any_of(pl.begin(), pl.end(), [](long p) { return p <= 0; })) {
+        throw exception::UserError("Reduced: globalise of a regional pl (rows without points) is not supported");
+    }
 
     std::vector<size_t> first(pl.size() + 1, 0);
     for (size_t j = 0; j < pl.size(); ++j) {
-        ASSERT(pl[j] > 0);
         first[j + 1] = first[j] + static_cast<size_t>(pl[j]);
     }
 

@@ -15,6 +15,7 @@
 #include "mir/data/MIRField.h"
 #include "mir/input/GridSpecInput.h"
 #include "mir/output/EmptyOutput.h"
+#include "mir/param/SimpleParametrisation.h"
 #include "mir/repres/gauss/Gaussian.h"
 #include "mir/repres/gauss/reduced/ReducedFromPL.h"
 #include "mir/repres/gauss/reduced/ReducedOctahedral.h"
@@ -236,6 +237,27 @@ CASE("Reduced Gaussian grids: globalise (to the global grid, the values in place
             EXPECT(global->globalise(again) == nullptr);
         }
     }
+}
+
+
+CASE("Reduced Gaussian grids: globalise of a regional pl (rows without points) is an error") {
+    // N2 rows at about +-59.44 and +-19.88: the area keeps the middle two, the others without points
+    param::SimpleParametrisation param;
+    param.set("gridType", "reduced_gg");
+    param.set("N", 2L);
+    param.set("pl", std::vector<long>{0, 16, 16, 0});
+    param.set("north", 50.);
+    param.set("west", 0.);
+    param.set("south", -50.);
+    param.set("east", 337.5);
+
+    RepresentationHandle repres(RepresentationFactory::build(param));
+    EXPECT_EQUAL(repres->numberOfPoints(), 32);
+
+    data::MIRField field(repres, false, 9999.);
+    MIRValuesVector values(repres->numberOfPoints(), 1.);
+    field.update(values, 0);
+    EXPECT_THROWS_AS(repres->globalise(field), exception::UserError);
 }
 
 
