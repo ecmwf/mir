@@ -317,8 +317,8 @@ size_t GribOutput::save(const param::MIRParametrisation& param, context::Context
                 GRIB_CALL(codes_set_long(h, kv.first.c_str(), kv.second));
             }
 
-            set_missing_values(h, field);
-            pack->set(repres, h, field.values(i));
+            GRIB_CALL(codes_set_double(h, "missingValue", field.missingValue()));
+            pack->set(repres, h, field.values(i), field.hasMissing());
 
             total += write(h, saveTimer);
 
@@ -552,8 +552,8 @@ size_t GribOutput::set(const param::MIRParametrisation& param, context::Context&
         repres::RepresentationHandle repres(field.representation());
 
         // Packing, accuracy, edition
-        set_missing_values(h, field);
-        pack->set(repres, h, field.values(i));
+        GRIB_CALL(codes_set_double(h, "missingValue", field.missingValue()));
+        pack->set(repres, h, field.values(i), field.hasMissing());
 
         total += write(h, saveTimer);
     }

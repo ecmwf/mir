@@ -50,6 +50,8 @@ Packing::Packing(const std::string& name, const param::MIRParametrisation& param
     definePacking_ = !field.get("packing", packing) || packing_ != packing || gridded_ != field.has("gridded");
     defineBitsPerValueBeforePacking_ = definePacking_ && packing == "ieee";
 
+    field.get("accuracy", inputBitsPerValue_);
+
     defineBitsPerValue_ = false;
     if (defineBitsPerValueBeforePacking_) {
         ASSERT(param.get("accuracy", bitsPerValue_));
@@ -175,7 +177,7 @@ void Packing::setEdition(grib_handle* h) const {
 }
 
 
-void Packing::set(grib_handle* h, const std::string& type, const MIRValuesVector& values) const {
+void Packing::set(grib_handle* h, const std::string& type, const MIRValuesVector& values, bool missing) const {
     // Note: order is important, it is not applicable to all packing's.
 
     // the packing type encoded, as requested or the message's
@@ -191,8 +193,9 @@ void Packing::set(grib_handle* h, const std::string& type, const MIRValuesVector
 
     setEdition(h);
 
+    // setBitsPerValue repacks the values, so the message stays consistent when its packing type changes next
     if (defineBitsPerValueBeforePacking_) {
-        GRIB_CALL(codes_set_long(h, "bitsPerValue", bitsPerValue_));
+        GRIB_CALL(codes_set_long(h, "setBitsPerValue", bitsPerValue_));
     }
 
     if (compressing) {
@@ -202,11 +205,19 @@ void Packing::set(grib_handle* h, const std::string& type, const MIRValuesVector
         set_packing_type(h, type);
     }
 
+    // the bitmap after repacking (above), which would decode one of the previous geometry, and before the accuracy,
+    // which setting the bitmap resets
+    GRIB_CALL(codes_set_long(h, "bitmapPresent", missing ? 1L : 0L));
+
     if (definePrecision_) {
         GRIB_CALL(codes_set_long(h, "precision", precision_));
     }
     else if (defineBitsPerValue_) {
         GRIB_CALL(codes_set_long(h, "bitsPerValue", bitsPerValue_));
+    }
+    else if (inputBitsPerValue_ > 0 && encoded != "grid_ieee" && encoded != "spectral_ieee") {
+        // the accuracy as the input's, kept explicitly (as the legacy path does): setting the geometry can change it
+        GRIB_CALL(codes_set_long(h, "bitsPerValue", inputBitsPerValue_));
     }
 
     GRIB_CALL(codes_set_double_array(h, "values", values.data(), values.size()));
@@ -229,8 +240,9 @@ struct ArchivedValue : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_SAME_AS_INPUT);
     }
 
-    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values) const override {
-        Packing::set(handle, "", values);
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "", values, missing);
     }
 };
 
@@ -246,8 +258,9 @@ struct CCSDS : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_CCSDS);
     }
 
-    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values) const override {
-        Packing::set(handle, "grid_ccsds", values);
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "grid_ccsds", values, missing);
     }
 };
 
@@ -259,8 +272,9 @@ struct Complex : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX);
     }
 
-    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values) const override {
-        Packing::set(handle, "spectral_complex", values);
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "spectral_complex", values, missing);
     }
 };
 
@@ -293,8 +307,9 @@ struct IEEE : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_IEEE);
     }
 
-    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values) const override {
-        Packing::set(handle, gridded() ? "grid_ieee" : "spectral_ieee", values);
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, gridded() ? "grid_ieee" : "spectral_ieee", values, missing);
     }
 };
 
@@ -310,8 +325,9 @@ struct Simple : Packing {
         Packing::fill(info, gridded() ? CODES_UTIL_PACKING_TYPE_GRID_SIMPLE : CODES_UTIL_PACKING_TYPE_SPECTRAL_SIMPLE);
     }
 
-    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values) const override {
-        Packing::set(handle, gridded() ? "grid_simple" : "spectral_simple", values);
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, gridded() ? "grid_simple" : "spectral_simple", values, missing);
     }
 };
 
@@ -343,8 +359,9 @@ struct SecondOrder : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_GRID_SECOND_ORDER);
     }
 
-    void set(const repres::Representation* repres, grib_handle* handle, const MIRValuesVector& values) const override {
-        simple_.set(repres, handle, values);
+    void set(const repres::Representation* repres, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        simple_.set(repres, handle, values, missing);
         if (!check(repres)) {
             return;
         }
