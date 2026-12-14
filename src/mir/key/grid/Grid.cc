@@ -16,12 +16,15 @@
 #include "eckit/geo/grid/reduced/ReducedGaussian.h"
 #include "eckit/geo/grid/regular/RegularGaussian.h"
 #include "eckit/geo/order/Scan.h"
+#include "eckit/parser/YAMLParser.h"
+#include "eckit/spec/Custom.h"
 #include "eckit/types/Fraction.h"
 #include "eckit/utils/StringTools.h"
 
 #include "mir/key/grid/GridPattern.h"
 #include "mir/key/grid/NamedGrid.h"
 #include "mir/key/intgrid/Source.h"
+#include "mir/param/GridSpecParametrisation.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/repres/Representation.h"
 #include "mir/repres/gauss/reduced/ReducedClassic.h"
@@ -35,6 +38,7 @@
 #include "mir/util/Log.h"
 #include "mir/util/Mutex.h"
 #include "mir/util/Regex.h"
+#include "mir/util/Rotation.h"
 #include "mir/util/SpectralOrder.h"
 #include "mir/util/Translator.h"
 
@@ -178,6 +182,38 @@ public:
             N_ > 0 && grid->projection().is_default() && grid->order() == eckit::geo::order::Scan::order_default();
     }
 
+    // as gridspec input and interpolation to a gridspec build it (so tools, counting and named grid actions alike)
+    const repres::Representation* representation() const override {
+        const param::GridSpecParametrisation param(eckit::geo::GridFactory::make_from_string(key_));
+        return repres::RepresentationFactory::build(param);
+    }
+
+    // rotated as eckit::geo takes it (rotation: [lat, lon], rotation_angle), not a grid of a projection of its own
+    const repres::Representation* representation(const util::Rotation& rotation) const override {
+        std::unique_ptr<eckit::spec::Custom> spec(
+            !key_.empty() && key_.front() == '{'
+                ? eckit::spec::Custom::make_from_value(eckit::YAMLParser::decodeString(key_))
+                : new eckit::spec::Custom{{"grid", key_}});
+        ASSERT(spec);
+
+        {
+            std::unique_ptr<const eckit::geo::Grid> grid(eckit::geo::GridFactory::build(*spec));
+            if (!grid->projection().is_default()) {
+                throw exception::UserError("GridSpec: rotation of a grid of a projection of its own ('" + key_ +
+                                           "') is not supported");
+            }
+        }
+
+        spec->set("rotation",
+                  std::vector<double>{rotation.south_pole_latitude().value(), rotation.south_pole_longitude().value()});
+        if (const auto angle = rotation.south_pole_rotation_angle(); angle != 0.) {
+            spec->set("rotation_angle", angle);
+        }
+
+        const param::GridSpecParametrisation param(eckit::geo::GridFactory::build(*spec));
+        return repres::RepresentationFactory::build(param);
+    }
+
 private:
     size_t N_      = 0;
     bool gaussian_ = false;
@@ -242,6 +278,8 @@ void Grid::list(std::ostream& out) {
         out << sep << j.first;
         sep = ", ";
     }
+    out << "; and the eckit::geo grids (names, or {...} gridspecs): ";
+    out << eckit::geo::GridSpecByName::instance();
     out << std::endl;
 }
 
