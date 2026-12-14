@@ -98,9 +98,21 @@ CASE("Grid: representations") {
     }
 
 
-    SECTION("grids by specification (as gridSpec, not as representation)") {
+    SECTION("grids by specification and eckit::geo names (as gridspec input)") {
+        RepresentationHandle o32(Grid::lookup("O32").representation());
+
         const auto& grid = Grid::lookup("{grid: O32}");
-        EXPECT_THROWS_AS(grid.representation(), exception::SeriousBug);
+        RepresentationHandle repres(grid.representation());
+        EXPECT_EQUAL(repres->numberOfPoints(), o32->numberOfPoints());
+
+        RepresentationHandle rotated(grid.representation(rotation));
+        EXPECT_EQUAL(rotated->numberOfPoints(), o32->numberOfPoints());
+
+        // a grid of a projection of its own: as eckit::geo defines it, and not rotated
+        const auto& laea = Grid::lookup("LAEA-EFAS-5km");
+        RepresentationHandle efas(laea.representation());
+        EXPECT_EQUAL(efas->numberOfPoints(), 1000 * 950);
+        EXPECT_THROWS_AS(laea.representation(rotation), exception::UserError);
     }
 }
 
