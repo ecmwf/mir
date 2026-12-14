@@ -10,6 +10,7 @@
 #include "eckit/filesystem/TmpDir.h"
 #include "eckit/testing/Test.h"
 
+#include "mir/api/mir_config.h"
 #include "mir/output/EmptyOutput.h"
 #include "mir/output/GmshOutput.h"
 #include "mir/output/GriddefOutput.h"
@@ -49,7 +50,9 @@ CASE("MIROutputFactory") {
                  {"a", "griddef", "GriddefOutput[path="},
                  {"a", "griddef-text", "GriddefOutput[path="},
                  {"a", "gmsh", "GmshOutput[path="},
+#if mir_HAVE_PNG
                  {"a", "png", "PNGOutput[path="},
+#endif
                  {"a.gpt", "extension", "GeoPointsFileOutput[path="},
              }) {
             param::SimpleParametrisation user;
@@ -78,7 +81,9 @@ CASE("MIROutputFactory") {
                  {"a.gpt", "", "GeoPointsFileOutput[path="},
                  {"a.geo", "", "GeoPointsFileOutput[path="},
                  {"a.msh", "", "GmshOutput[path="},
+#if mir_HAVE_PNG
                  {"a.png", "", "PNGOutput[path="},
+#endif
              }) {
             auto out = build(test.name, param::SimpleParametrisation());
             EXPECT(to_string(*out).find(test.print) == 0);
