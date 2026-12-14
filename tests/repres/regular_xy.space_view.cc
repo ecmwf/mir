@@ -100,6 +100,30 @@ CASE("space_view (GRIB): element diagonal about the sub-satellite point, of any 
     }
 }
 
+
+CASE("space_view (GRIB): points beyond the visible disc") {
+    // a projection can define points that aren't on the Earth's surface (space_view, beyond the visible disc): the
+    // values are still of all Nx * Ny points, but those points are skipped (not finite), and the values are taken by
+    // each point's index (not by a count of the points visited); a sector across the limb (dx=3622: a disc of about
+    // 1811 grid lengths about the sub-satellite point)
+    const keys_t sector{{"Nx", 16},      {"Ny", 16},  {"dx", 3622}, {"dy", 3622},    {"Xp", 1856000},
+                        {"Yp", 1856000}, {"Xo", 568}, {"Yo", 568},  {"Nr", 6610700}, {"shapeOfTheEarth", 6}};
+
+    RepresentationHandle repres(representation(message("space_view", sector)));
+    EXPECT_EQUAL(repres->numberOfPoints(), 256);
+
+    size_t valid       = 0;
+    const auto visited = points(*repres);
+    for (const auto& p : visited) {
+        if (std::isfinite(p.lat) && std::isfinite(p.lon)) {
+            ++valid;
+        }
+    }
+
+    // some on the disc, some beyond
+    EXPECT(0 < valid && valid < repres->numberOfPoints());
+}
+
 }  // namespace mir::repres::tests
 
 
