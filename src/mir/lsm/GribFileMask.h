@@ -5,6 +5,7 @@
 #pragma once
 
 #include <iosfwd>
+#include <string>
 
 #include "eckit/filesystem/PathName.h"
 
@@ -43,7 +44,10 @@ public:
     // None
 
     // -- Class methods
-    // None
+
+    // Cache key takes the interpolation method and the threshold into account
+    static void hashCacheKey(eckit::MD5&, const eckit::PathName&, const param::MIRParametrisation&,
+                             const repres::Representation&, const std::string& which);
 
 protected:
     // -- Members
@@ -67,6 +71,10 @@ protected:
 
 protected:
     const eckit::PathName path_;
+    const double threshold_;
+
+    /// Suffix of the cache name (of masks and of interpolation matrices): the threshold, unless the default
+    std::string cacheNameSuffix() const;
 
 
 private:

@@ -219,7 +219,8 @@ CASE("land-sea masks: from a file") {
 
         EXPECT(mask.active());
         EXPECT(!mask.cacheable());
-        EXPECT_EQUAL(mask.cacheName(), LSM_FILE);
+        // the threshold (not the default) in the name, so in the interpolation matrix cache key
+        EXPECT_EQUAL(mask.cacheName(), LSM_FILE + "-threshold=24.5");
         EXPECT_EQUAL(mask.mask().size(), 48);
         EXPECT_EQUAL(count_true(mask.mask()), 24);
         EXPECT(std::all_of(mask.mask().begin() + 24, mask.mask().end(), [](bool b) { return b; }));
@@ -257,17 +258,32 @@ CASE("land-sea masks: from a file") {
         const param::CombinedParametrisation param(param_user);
         param_user.set("lsm-value-threshold-output", 0.);
 
-        // (a representation not used before: the masks cache key does not consider the threshold)
-        auto other = representation("{grid: [45, 45]}");
-
         const auto& in  = Mask::lookupInput(param, *H2);
-        const auto& out = Mask::lookupOutput(param, *other);
+        const auto& out = Mask::lookupOutput(param, *ll);
         EXPECT_EQUAL(count_true(in.mask()), 24);
-        EXPECT_EQUAL(count_true(out.mask()), other->numberOfPoints());
+        EXPECT_EQUAL(count_true(out.mask()), ll->numberOfPoints());
 
         param_user.set("lsm-file-input", LSM_FILE_NOT_GLOBAL);
         param_user.set("lsm-file", "unused");
         EXPECT_THROWS_AS(Mask::lookupInput(param, *ll), exception::UserError);
+    }
+
+
+    SECTION("the threshold, in the cache key") {
+        param::SimpleParametrisation param_user;
+        set_file_lsm(param_user);
+        const param::CombinedParametrisation param(param_user);
+
+        EXPECT_EQUAL(count_true(Mask::lookupInput(param, *H2).mask()), 24);
+
+        param_user.set("lsm-value-threshold", 10.5);
+        EXPECT_EQUAL(count_true(Mask::lookupInput(param, *H2).mask()), 38);
+
+        param_user.set("lsm-value-threshold-input", 40.5);
+        EXPECT_EQUAL(count_true(Mask::lookupInput(param, *H2).mask()), 8);
+
+        const auto& file = LSMSelection::lookup("file");
+        EXPECT(file.cacheKey(param, *H2, "input") != file.cacheKey(param, *H2, "output"));
     }
 
 
@@ -292,7 +308,7 @@ CASE("land-sea masks: from a file") {
 
         EXPECT(masks.active());
         EXPECT(!masks.cacheable());
-        EXPECT_EQUAL(masks.cacheName(), LSM_FILE + "+" + LSM_FILE);
+        EXPECT_EQUAL(masks.cacheName(), LSM_FILE + "-threshold=24.5+" + LSM_FILE + "-threshold=24.5");
         EXPECT_EQUAL(masks.inputMask().size(), H2->numberOfPoints());
         EXPECT_EQUAL(masks.outputMask().size(), ll->numberOfPoints());
 

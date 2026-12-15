@@ -4,8 +4,11 @@
 
 #include "mir/repres/Representation.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <sstream>
+#include <vector>
 
 #include "eckit/geo/Grid.h"
 #include "eckit/spec/Custom.h"
@@ -308,61 +311,63 @@ Iterator* Representation::iterator() const {
 
 
 const Representation* Representation::globalise(data::MIRField& field) const {
-    const util::Domain dom = domain();
-
-    if (dom.isGlobal()) {
+    if (domain().isGlobal()) {
         return nullptr;
     }
 
-    // TODO: cache me
+    // this representation's points (as the values), then the points of a global grid outside its domain (missing),
+    // geographic (rotated, if so); a projection can define points that aren't on the Earth's surface (space_view,
+    // beyond the visible disc): these are skipped (not finite), and the values taken by each point's index
+    const auto n = numberOfPoints();
 
-    RepresentationHandle octahedral(key::grid::Grid::lookup("O320").representation());
-    size_t size = octahedral->numberOfPoints() + numberOfPoints();
-
+    std::vector<size_t> index;
     std::vector<double> latitudes;
-    latitudes.resize(size);
     std::vector<double> longitudes;
-    longitudes.resize(size);
+    index.reserve(n);
+    latitudes.reserve(n);
+    longitudes.reserve(n);
 
-    std::unique_ptr<Iterator> it(octahedral->iterator());
-    while (it->next()) {
-        const auto& p = it->pointUnrotated();
-        latitudes.push_back(p.lat().value());
-        longitudes.push_back(p.lon().value());
-    }
-
-    size_t extra = 0;
-    while (it->next()) {
-        const auto& p = it->pointUnrotated();
-        if (!dom.contains(p)) {
-            latitudes.push_back(p.lat().value());
-            longitudes.push_back(p.lon().value());
-            extra++;
+    for (const std::unique_ptr<Iterator> it(iterator()); it->next();) {
+        const auto& p = it->pointRotated();
+        ASSERT(it->index() < n);
+        if (std::isfinite(p[0]) && std::isfinite(p[1])) {
+            index.push_back(it->index());
+            latitudes.push_back(p[0]);
+            longitudes.push_back(p[1]);
         }
     }
 
-    if (extra == 0) {
+    const auto valid = index.size();
+
+    const auto dom = geographicDomain();
+
+    RepresentationHandle octahedral(key::grid::Grid::lookup("O320").representation());
+    for (const std::unique_ptr<Iterator> it(octahedral->iterator()); it->next();) {
+        const auto& p = it->pointRotated();
+        if (!dom.contains(PointLatLon{p[0], p[1]})) {
+            latitudes.push_back(p[0]);
+            longitudes.push_back(p[1]);
+        }
+    }
+
+    const auto size = latitudes.size();
+    if (size == valid) {
         return nullptr;
     }
 
-
-    double missingValue = field.missingValue();
-    size                = latitudes.size();
-
     for (size_t i = 0; i < field.dimensions(); i++) {
-        MIRValuesVector newvalues(size, missingValue);
         const MIRValuesVector& values = field.direct(i);
-        ASSERT(values.size() < size);
+        ASSERT(values.size() == n);
 
-        for (size_t j = 0; j < values.size(); ++j) {
-            newvalues[j] = values[j];
+        MIRValuesVector newvalues(size, field.missingValue());
+        for (size_t k = 0; k < valid; ++k) {
+            newvalues[k] = values[index[k]];
         }
 
         field.update(newvalues, i);
     }
 
     field.hasMissing(true);
-
 
     return new UnstructuredGrid(latitudes, longitudes);
 }

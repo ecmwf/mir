@@ -3,11 +3,14 @@
 
 
 #include <cmath>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "eckit/geo/Point.h"
 #include "eckit/testing/Test.h"
+
+#include "mir/data/MIRField.h"
 
 #include "regular_xy.h"
 #include "repres.h"
@@ -122,6 +125,43 @@ CASE("space_view (GRIB): points beyond the visible disc") {
 
     // some on the disc, some beyond
     EXPECT(0 < valid && valid < repres->numberOfPoints());
+}
+
+
+CASE("space_view (GRIB): points beyond the visible disc skipped, values by index (globalise)") {
+    // the points beyond the visible disc skipped and the values taken by index (see above), when globalising
+    const keys_t disc{{"Nx", 16},      {"Ny", 16},      {"dx", 3622},    {"dy", 3622},
+                      {"Xp", 1856000}, {"Yp", 1856000}, {"Nr", 6610700}, {"shapeOfTheEarth", 6}};
+
+    auto globalise = [](const RepresentationHandle& repres, data::MIRField& field) {
+        MIRValuesVector values(repres->numberOfPoints());
+        for (size_t k = 0; k < values.size(); ++k) {
+            values[k] = static_cast<double>(k);
+        }
+        field.update(values, 0);
+        return RepresentationHandle(repres->globalise(field));
+    };
+
+    // across the limb: the globe as its domain (points beyond the disc don't bound it), nothing to globalise
+    RepresentationHandle limb(representation(message("space_view", disc + keys_t{{"Xo", 568}, {"Yo", 568}})));
+    data::MIRField limb_field(limb, false, 9999.);
+    EXPECT_NO_THROW(globalise(limb, limb_field));
+
+    // on the disc: its points, each value its point's index, then the global grid's points (missing)
+    RepresentationHandle sector(representation(message("space_view", disc + keys_t{{"Xo", 1500}, {"Yo", 1700}})));
+    const auto n = sector->numberOfPoints();
+
+    data::MIRField field(sector, false, 9999.);
+    RepresentationHandle global(globalise(sector, field));
+    EXPECT(global != nullptr);
+
+    const auto& v = field.values(0);
+    EXPECT_EQUAL(v.size(), global->numberOfPoints());
+    EXPECT(n < v.size());
+
+    std::set<double> indices(v.begin(), v.begin() + static_cast<long>(n));
+    EXPECT_EQUAL(indices.size(), n);
+    EXPECT(*indices.rbegin() < static_cast<double>(n));
 }
 
 }  // namespace mir::repres::tests
