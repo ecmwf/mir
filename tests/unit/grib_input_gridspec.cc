@@ -128,14 +128,22 @@ CASE("GribInput: geometry by GRIB keys and by gridSpec (MIR_GRIDSPEC_GRIB_INPUT)
         Log::info() << "representation: " << r << std::endl;
     }
 
-    // FIXME: by gridSpec, the reference of multi-format.grib #12/#13 is recovered from the encoded first point
-    // ([0.1171875,0.078125] and [0.0703125,0.046875]), by GRIB keys it isn't ([0.117,...] and [0.07,...]),
-    // so these differ until both agree (see FIXME, then to uncomment and remove the check after)
-    // EXPECT(representations.empty());
+    // Known difference, for as long as there is input by GRIB keys: multi-format.grib #12/#13 are regular_ll, GRIB1
+    // (millidegree), their first longitude off the origin by half the increment (15/128 and 9/128, encoded as 0.117 and
+    // 0.07). ecCodes' gridSpec recovers the bounds, input by GRIB keys takes them as encoded (GRIB precision is handled
+    // in ecCodes only). The regridded messages are identical, only the input grid differs. With gridSpec input the
+    // default (and no other), no representation differs
     EXPECT_EQUAL(representations.size(), 2);
-    for (const auto& r : representations) {
-        EXPECT(r.find("multi-format.grib #12: ") == 0 || r.find("multi-format.grib #13: ") == 0);
-    }
+    EXPECT(representations[0].find("multi-format.grib #12: ") == 0);
+    EXPECT(representations[1].find("multi-format.grib #13: ") == 0);
+
+    auto ends_with = [](const std::string& s, const std::string& end) {
+        return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
+    };
+    EXPECT(ends_with(representations[0],
+                     R"( != {"grid":[0.234375,0.15625],"order":"i+j+","reference":[0.1171875,0.078125]})"));
+    EXPECT(ends_with(representations[1],
+                     R"( != {"grid":[0.140625,0.09375],"order":"i+j+","reference":[0.0703125,0.046875]})"));
 }
 
 
