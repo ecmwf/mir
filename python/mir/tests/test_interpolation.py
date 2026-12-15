@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
-import sys
 from itertools import product
 from pathlib import Path
 
@@ -235,7 +234,6 @@ def test_interpolation_gridspec(gridspec, output_spec, output_shape):
         (dict(grid=[10, 10], rotation=[-43, 10]), dict(), (19, 36)),
     ],
 )
-@pytest.mark.skipif(sys.platform.startswith("linux"), reason="FIXME: message read back broken on Linux (see FIXME)")
 def test_interpolation_gridspec_rotation(gridspec, keywords, shape):
     import numpy as np
 
