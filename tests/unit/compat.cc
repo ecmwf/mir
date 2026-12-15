@@ -191,7 +191,7 @@ CASE("Compatibility: adjust-spectral-packing, as the packing sets it") {
             MIRValuesVector values(static_cast<size_t>(h.get_long("numberOfValues")), 0.);
             values[0] = 1.;
 
-            pack->set(nullptr, h.get(), values);
+            pack->set(nullptr, h.get(), values, false);
             EXPECT_EQUAL(h.get_string("packingType"), "spectral_complex");
         }
     }
