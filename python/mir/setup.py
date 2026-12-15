@@ -38,7 +38,7 @@ ext_kwargs = {
 setup(
     version=version,
     package_data={
-        "": ["*.so"],
+        "": ["*.so", "*.yaml"],
     },
     has_ext_modules=lambda: True,
     install_requires=install_requires,
