@@ -24,6 +24,9 @@ include!(concat!(env!("OUT_DIR"), "/mir_exceptions.rs"));
         // Wrapped as `to_json`.
         "json",
         "json_str",
+        // Plan dumps (JSON of the action and grid plans), for tools and tests; not wrapped yet.
+        "action_plan_json",
+        "grid_plan_json",
     ]
 )]
 #[cxx::bridge(namespace = "mir_bridge")]

@@ -6,10 +6,13 @@
 
 #include <ostream>
 
+#include "eckit/geo/grid/Unstructured.h"
+#include "eckit/log/JSON.h"
+
 #include "mir/action/transform/InvtransScalar.h"
 #include "mir/action/transform/InvtransVodTouv.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/other/UnstructuredGrid.h"
+#include "mir/repres/UnstructuredGrid.h"
 #include "mir/util/Exceptions.h"
 
 
@@ -18,17 +21,24 @@ namespace mir::action::transform {
 
 template <class Invtrans>
 ShToPoints<Invtrans>::ShToPoints(const param::MIRParametrisation& param) : ShToGridded(param) {
-    ASSERT_MSG(parametrisation().userParametrisation().get("latitudes", latitudes_) &&
-                   parametrisation().userParametrisation().get("longitudes", longitudes_) && !latitudes_.empty() &&
-                   latitudes_.size() == longitudes_.size(),
-               "ShToPoints: requires 'latitudes' and 'longitudes', non-empty and of the same size");
+    repres::UnstructuredGrid::points(parametrisation().userParametrisation(), latitudes_, longitudes_, "ShToPoints");
 }
 
 
 template <class Invtrans>
 bool ShToPoints<Invtrans>::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const ShToPoints*>(&other);
-    return (o != nullptr) && (latitudes_ == o->latitudes_) && (longitudes_ == o->longitudes_);
+    return (o != nullptr) && (latitudes_ == o->latitudes_) && (longitudes_ == o->longitudes_) &&
+           ShToGridded::sameAs(other);
+}
+
+
+template <class Invtrans>
+void ShToPoints<Invtrans>::json(eckit::JSON& j) const {
+    ShToGridded::json(j);
+    Invtrans::json(j);
+    // the points, by their (unstructured) grid uid
+    j << "uid" << eckit::geo::grid::Unstructured::uid_from_latlons(latitudes_, longitudes_);
 }
 
 
@@ -57,7 +67,7 @@ const char* ShToPoints<Invtrans>::name() const {
 
 template <class Invtrans>
 const repres::Representation* ShToPoints<Invtrans>::outputRepresentation() const {
-    return new repres::other::UnstructuredGrid(latitudes_, longitudes_);
+    return new repres::UnstructuredGrid(latitudes_, longitudes_);
 }
 
 

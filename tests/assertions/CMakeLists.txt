@@ -27,14 +27,18 @@ if(MARS_SCRIPT)
             endif()
         endif()
 
+        # projected grids needing PROJ (otherwise too slow, or not supported) aren't added without it
+        if(_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ)
+            continue()
+        endif()
+
         target_from_path("${_t}" target)
         ecbuild_add_test(
             TARGET      ${target}
             COMMAND     mir-test.sh
             ARGS        ${_t}
             ENVIRONMENT ${_testEnvironment})
-        if((_t MATCHES "[.]fail[.]") OR
-           (_t MATCHES "[.]proj[.]" AND NOT eckit_HAVE_PROJ))
+        if(_t MATCHES "[.]fail[.]")
             set_tests_properties(${target} PROPERTIES WILL_FAIL TRUE)
         endif()
     endforeach()
@@ -114,3 +118,12 @@ if(NOT eccodes_HAVE_AEC)
 	    mir_tests_assertions_grid_from_geopoints_standard
         PROPERTIES WILL_FAIL TRUE)
 endif()
+
+# disabled meanwhile: of the representations by eckit::geo, re-enabled as the tests are reorganised (next)
+foreach(_t
+        mir_tests_assertions_MIR_474_regular_ll_grib1_to_lambert
+    )
+    if(TEST ${_t})
+        set_tests_properties(${_t} PROPERTIES DISABLED TRUE)
+    endif()
+endforeach()

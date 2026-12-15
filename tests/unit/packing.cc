@@ -14,6 +14,7 @@
 #include "mir/param/CombinedParametrisation.h"
 #include "mir/param/SimpleParametrisation.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/Grib.h"
 #include "mir/util/Log.h"
 
 
@@ -132,6 +133,35 @@ CASE("Packing") {
                 EXPECT_THROWS_AS(grib::Packing::build(*Combine(job, field.second).param), exception::UserError);
             }
         }
+    }
+
+
+    SECTION("packing=ccsds, edition of the packing (before the representation fills)") {
+        // the edition the representation fills its keys for (fillEdition) is the one encoded
+        auto edition = [](const grib::Packing& pack) {
+            grib_info info;
+            info.packing.editionNumber = 0;
+            pack.fillEdition(info);
+            return info.packing.editionNumber;
+        };
+
+        api::MIRJob job;
+        job.set("packing", "ccsds");
+        job.set("grib-edition-conversion", true);
+
+        // GRIB1 input: GRIB2, as ccsds needs, without the user asking
+        std::unique_ptr<grib::Packing> pack(
+            grib::Packing::build(*Combine(job, fields["grid_simple, edition=1"]).param));
+        EXPECT_EQUAL(edition(*pack), 2L);
+
+        // GRIB2 input: as the input's
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=2"]).param));
+        EXPECT_EQUAL(edition(*pack), 0L);
+
+        // as requested, even if as the input's
+        job.set("edition", 2);
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=2"]).param));
+        EXPECT_EQUAL(edition(*pack), 2L);
     }
 
 

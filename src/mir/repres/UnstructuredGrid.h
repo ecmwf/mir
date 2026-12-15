@@ -14,7 +14,7 @@ class PathName;
 }
 
 
-namespace mir::repres::other {
+namespace mir::repres {
 
 
 class UnstructuredGrid : public Gridded {
@@ -43,6 +43,11 @@ public:
 
     static void save(const eckit::PathName&, const std::vector<double>& latitudes,
                      const std::vector<double>& longitudes, bool binary);
+
+    /// Points by 'latitudes' and 'longitudes', or by the 'uid' of their grid (as action specs have them), which
+    /// eckit::geo resolves if it has their coordinates (registered in this process, or cached)
+    static void points(const param::MIRParametrisation&, std::vector<double>& latitudes,
+                       std::vector<double>& longitudes, const std::string& who);
 
     // -- Overridden methods
     // None
@@ -112,4 +117,4 @@ private:
 };
 
 
-}  // namespace mir::repres::other
+}  // namespace mir::repres
