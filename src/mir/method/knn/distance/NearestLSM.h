@@ -15,8 +15,9 @@ class LandSeaMasks;
 namespace mir::method::knn::distance {
 
 
-// Note: DistanceWeightingFactory cannot instantiate this because it
-// requires the LandSeaMasks from the interpolation method
+// The first neighbour of the same type (land or sea), or the first: the nearest, the lowest index if as near (of
+// searches ordering them so, see nearest-method nclosest-or-nearest); DistanceWeightingFactory can't build it, as it
+// requires the land-sea masks of the interpolation method
 struct NearestLSM : DistanceWeightingWithLSM {
     NearestLSM(const param::MIRParametrisation&, const lsm::LandSeaMasks&);
     void operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,

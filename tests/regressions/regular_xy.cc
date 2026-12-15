@@ -32,7 +32,7 @@ CASE("to reduced_gg: nn") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{type:swisslv95,x:[2480000,2840000,20000],y:[1080000,1300000,20000]}}",
         {{"grid", "{grid:o320}"}, {"interpolation", "nn"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O320"}},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":"O320"}},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"order":"i+j+","projection":"swisslv95","x":[2480000,2840000,20000],"y":[1080000,1300000,20000]},{"area":[47.6346412794268,5.83564470245482,45.9484597060362,10.6432134882749],"grid":"O320"},{"area":[47.6346412794268,5.83564470245482,45.9484597060362,10.6432134882749],"grid":"O320"}])");
 
     EXPECT_EQUAL(get(h, "gridType"), "reduced_gg");
@@ -68,7 +68,7 @@ CASE("to regular_ll: nn") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{type:swisslv95,x:[2480000,2840000,20000],y:[1080000,1300000,20000]}}",
         {{"grid", "{grid:0.25/0.25}"}, {"interpolation", "nn"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[0.25,0.25]}},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"grid":[0.25,0.25]}},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"order":"i+j+","projection":"swisslv95","x":[2480000,2840000,20000],"y":[1080000,1300000,20000]},{"area":[47.75,6,46,10.5],"grid":[0.25,0.25]},{"area":[47.75,6,46,10.5],"grid":[0.25,0.25]}])");
 
     EXPECT_EQUAL(get(h, "gridType"), "regular_ll");
@@ -89,7 +89,7 @@ CASE("to rotated_ll: nn") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{type:swisslv95,x:[2480000,2840000,20000],y:[1080000,1300000,20000]}}",
         {{"grid", "{grid:0.25/0.25,area:[0.75,-2.5,-1,0.25],rotation:[-43,10]}"}, {"interpolation", "nn"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"area":[0.75,-2.5,-1,0.25],"grid":[0.25,0.25],"projection":{"south_pole":[10,-43],"type":"rotation"}}},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"area":[0.75,-2.5,-1,0.25],"grid":[0.25,0.25],"projection":{"south_pole":[10,-43],"type":"rotation"}}},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"order":"i+j+","projection":"swisslv95","x":[2480000,2840000,20000],"y":[1080000,1300000,20000]},{"area":[0.75,-2.5,-1,0.25],"grid":[0.25,0.25],"projection":{"south_pole":[10,-43],"type":"rotation"}},{"area":[0.75,-2.5,-1,0.25],"grid":[0.25,0.25],"projection":{"south_pole":[10,-43],"type":"rotation"}}])");
 
     EXPECT_EQUAL(get(h, "gridType"), "rotated_ll");
@@ -108,7 +108,7 @@ CASE("to unstructured_grid: nn") {
     auto h = run(
         "{artificialInput:gridspec,gridSpec:{type:swisslv95,x:[2480000,2840000,20000],y:[1080000,1300000,20000]}}",
         {{"grid", "{grid:ICON-CH2}"}, {"interpolation", "nn"}},
-        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nclosest":4,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"area":[50.6,-0.9,41.9,17.8],"grid":"ICON-CH2"}},{"type":"save","packing":"ccsds","edition":2}])",
+        R"([{"type":"interpolate.grid2gridspec","interpolation":"nn","distance-tolerance":1,"distance-weighting":"inverse-distance-weighting-squared","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"area":[50.6,-0.9,41.9,17.8],"grid":"ICON-CH2"}},{"type":"save","packing":"ccsds","edition":2}])",
         R"([{"order":"i+j+","projection":"swisslv95","x":[2480000,2840000,20000],"y":[1080000,1300000,20000]},{"area":[50.6,-0.9,41.9,17.8],"grid":"ICON-CH2"},{"area":[50.6,-0.9,41.9,17.8],"grid":"ICON-CH2"}])");
 
     EXPECT_EQUAL(get(h, "gridType"), "unstructured_grid");
