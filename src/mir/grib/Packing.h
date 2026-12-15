@@ -7,6 +7,8 @@
 #include <iosfwd>
 #include <string>
 
+#include "mir/util/Types.h"
+
 
 struct grib_info;
 struct grib_handle;
@@ -57,12 +59,15 @@ public:
 
     // -- Methods
 
-    virtual void fill(const repres::Representation*, grib_info&) const  = 0;
-    virtual void set(const repres::Representation*, grib_handle*) const = 0;
+    virtual void fill(const repres::Representation*, grib_info&) const = 0;
+
+    /// Set the packing and the values (a bitmap if missing), in the order ecCodes needs
+    virtual void set(const repres::Representation*, grib_handle*, const MIRValuesVector&, bool missing) const = 0;
 
     bool sameAs(const Packing*) const;
     bool printParametrisation(std::ostream&) const;
     void fillEdition(grib_info&) const;
+    void setEdition(grib_handle*) const;
     void json(eckit::JSON&) const;
     bool empty() const;
 
@@ -81,6 +86,7 @@ protected:
     // -- Members
 
     long bitsPerValue_;
+    long inputBitsPerValue_ = 0;
     long edition_;
     std::string packing_;
     long precision_;
@@ -96,7 +102,7 @@ protected:
 
     bool gridded() const { return gridded_; }
     void fill(grib_info&, long) const;
-    void set(grib_handle*, const std::string&) const;
+    void set(grib_handle*, const std::string& type, const MIRValuesVector&, bool missing) const;
 
     // -- Overridden methods
     // None
