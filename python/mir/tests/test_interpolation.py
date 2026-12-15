@@ -269,6 +269,34 @@ def test_interpolation_gridspec_rotation(gridspec, keywords, shape):
     np.testing.assert_array_equal(c.values(), d.values())
 
 
+def test_grib_memory_buffers_kept():
+    import numpy as np
+
+    message = (TEST_DIR / "o96.grib2").read_bytes()
+
+    expected = mir.ArrayOutput()
+    mir.Job().execute(mir.GribFileInput(str(TEST_DIR / "o96.grib2")), expected)
+
+    # the input doesn't copy the message: a temporary has to live as long as the input, also when memory is reused
+    input = mir.GribMemoryInput(bytearray(message))
+    reused = [bytearray(len(message)) for _ in range(100)]
+
+    result = mir.ArrayOutput()
+    mir.Job().execute(input, result)
+    np.testing.assert_array_equal(result.values(), expected.values())
+    del reused
+
+    # the output writes to its buffer, which can't be resized meanwhile
+    buffer = bytearray(len(message))
+    output = mir.GribMemoryOutput(buffer)
+    with pytest.raises(BufferError):
+        buffer.clear()
+
+    mir.Job().execute(mir.GribFileInput(str(TEST_DIR / "o96.grib2")), output)
+    assert len(output) > 0
+    assert bytes(buffer[: len(output)]) == message[: len(output)]
+
+
 GRIDS = [
     "1/1",
     dict(grid=[2, 2]),

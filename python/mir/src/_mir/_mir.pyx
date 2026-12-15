@@ -150,7 +150,12 @@ cdef class EmptyOutput(MIROutput):
 
 
 cdef class GribMemoryOutput(MIROutput):
+    # the buffer written to, kept alive (and not resized):
+    # mir::output::GribMemoryOutput holds a pointer into it
+    cdef object _buf
+
     def __cinit__(self, unsigned char[::1] buf):
+        self._buf = buf
         self._output = new mir.GribMemoryOutput(&buf[0], buf.nbytes)
 
     def __dealloc__(self):
