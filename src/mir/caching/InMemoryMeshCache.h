@@ -9,8 +9,11 @@
 
 namespace atlas {
 class Mesh;
-class Grid;
 }  // namespace atlas
+
+namespace mir::repres {
+class Representation;
+}
 
 namespace mir::util {
 class MIRStatistics;
@@ -48,7 +51,10 @@ public:
     // -- Methods
 
     static const InMemoryMeshCache& instance();
-    static atlas::Mesh atlasMesh(util::MIRStatistics&, const atlas::Grid&, const util::MeshGeneratorParameters&);
+
+    /// Mesh of the representation's grid, its nodes in 3D (field "xyz") on the grid's figure
+    static atlas::Mesh atlasMesh(util::MIRStatistics&, const repres::Representation&,
+                                 const util::MeshGeneratorParameters&);
 
     // -- Overridden methods
     // None

@@ -24,19 +24,3 @@ Files
     "# grid-plan" section commented (lines #12/#13 already the correct result): uncomment, and restore the header
   tests/unit/grib_input_gridspec.cc
     "EXPECT(representations.empty())" commented: uncomment, and remove the check of the two known differences after it
-
-
-FIXME: python test_interpolation_gridspec_rotation fails on Linux CI (passes on macOS)
-
-Why
-  Regridding o96.grib2 to a rotated grid, writing to memory and reading back: on Linux the message read back is
-  broken (gridType 'unknown', or CCSDS values not decoding: aec_buffer_decode error -3, AEC_DATA_ERROR, libaec path),
-  on macOS it passes with the same ecCodes. New in this change (rotations in the gridspec as by keywords), so likely
-  an encoding issue that was there already, not yet reproduced on Linux.
-
-What
-  Reproduce on Linux, fix (mir GRIB output or ecCodes), re-enable the test and delete this entry (before atlas#505).
-
-Files
-  python/mir/tests/test_interpolation.py
-    test_interpolation_gridspec_rotation skipped on Linux: remove the skipif

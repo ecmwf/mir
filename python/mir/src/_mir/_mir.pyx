@@ -119,7 +119,12 @@ cdef class GribFileOutput(MIROutput):
 
 
 cdef class GribMemoryInput(MIRInput):
+    # the buffer read from, kept alive:
+    # mir::input::GribMemoryInput holds a pointer into it
+    cdef object _data
+
     def __cinit__(self, const unsigned char[::1] data):
+        self._data = data
         self._input = new mir.GribMemoryInput(&data[0], data.nbytes)
 
     def __dealloc__(self):

@@ -200,9 +200,8 @@ CASE(
                          std::string(::atlas::projection::ProjectionFactory::has("proj") ? "structured" : "delaunay"));
 
             // the first point (top left), and the scanning
-            std::unique_ptr<Iterator> it(repres->iterator());
-            ASSERT(it->next());
-            EXPECT(same(it->pointUnrotated().lat().value(), test.latitudeOfFirstGridPoint, 1e-6));
+            const auto first = std::get<PointLonLat>(repres->canonicalGridUnrotated().first_point());
+            EXPECT(same(first.lat(), test.latitudeOfFirstGridPoint, 1e-6));
 
             grib_info info;
             repres->fillGrib(info);

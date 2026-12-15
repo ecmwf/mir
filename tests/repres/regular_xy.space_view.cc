@@ -10,6 +10,7 @@
 #include "eckit/geo/Point.h"
 #include "eckit/testing/Test.h"
 
+#include "mir/action/area/Area.h"
 #include "mir/data/MIRField.h"
 
 #include "regular_xy.h"
@@ -162,6 +163,38 @@ CASE("space_view (GRIB): points beyond the visible disc skipped, values by index
     std::set<double> indices(v.begin(), v.begin() + static_cast<long>(n));
     EXPECT_EQUAL(indices.size(), n);
     EXPECT(*indices.rbegin() < static_cast<double>(n));
+}
+
+
+CASE("space_view (GRIB): points beyond the visible disc skipped, by index (area)") {
+    // the points beyond the visible disc skipped and the others kept by index (see above), when cropping
+    const keys_t sector{{"Nx", 16},      {"Ny", 16},  {"dx", 3622}, {"dy", 3622},    {"Xp", 1856000},
+                        {"Yp", 1856000}, {"Xo", 568}, {"Yo", 568},  {"Nr", 6610700}, {"shapeOfTheEarth", 6}};
+
+    RepresentationHandle repres(representation(message("space_view", sector)));
+    const auto n = repres->numberOfPoints();
+
+    size_t valid       = 0;
+    const auto visited = points(*repres);
+    for (const auto& p : visited) {
+        if (std::isfinite(p.lat) && std::isfinite(p.lon)) {
+            ++valid;
+        }
+    }
+
+    // (the area crop, as the crop actions do it)
+    struct Crop : action::Area {
+        using action::Area::apply;
+    };
+
+    util::BoundingBox bbox;  // global
+    util::IndexMapping mapping;
+    Crop::apply(*repres, bbox, mapping, false);
+
+    EXPECT_EQUAL(mapping.size(), valid);
+    for (const auto& index : mapping) {
+        EXPECT(index < n);
+    }
 }
 
 }  // namespace mir::repres::tests
