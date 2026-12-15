@@ -72,10 +72,10 @@ std::string put_vector(const std::vector<T>& v) {
 
 
 template <typename DISTRIBUTION>
-DistributionT<DISTRIBUTION>::DistributionT(const param::MIRParametrisation& parametrisation) {
-    auto p = param(parametrisation);
-    distribution_.param(p);
-}
+DistributionT<DISTRIBUTION>::DistributionT(const param::MIRParametrisation& parametrisation) :
+    // constructed with its parameters: libstdc++'s negative_binomial, student_t and fisher_f distributions ignore those
+    // given by param() afterwards (their internal distributions keep the defaults)
+    distribution_(param(parametrisation)) {}
 
 
 template <typename DISTRIBUTION>

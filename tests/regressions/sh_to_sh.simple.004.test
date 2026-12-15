@@ -1,0 +1,11 @@
+# MIR-692 (packing=simple of spectral data a warning, not an error)
+# input
+gridType=sh,param=t,levtype=pl,level=1000,packing=simple.grib1.ERROR
+# post-process
+--packing=simple
+# grib_get
+gridType=sh
+numberOfDataPoints=462
+J=20
+K=20
+M=20
