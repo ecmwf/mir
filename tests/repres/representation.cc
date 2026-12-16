@@ -163,10 +163,10 @@ CASE("RepresentationFactory") {
         std::ostringstream str;
         RepresentationFactory::list(str);
 
-        const std::vector<std::string> names{"healpix",    "irregular_latlon",  "lambert",    "none",
-                                             "reduced_gg", "reduced_ll",        "regular_gg", "regular_ll",
-                                             "rotated_gg", "rotated_ll",        "sh",         "unstructured_grid",
-                                             "space_view", "reduced_rotated_gg"};
+        const std::vector<std::string> names{"healpix",    "irregular_latlon",   "lambert",    "none",
+                                             "reduced_gg", "reduced_ll",         "regular_gg", "regular_ll",
+                                             "rotated_gg", "rotated_ll",         "sh",         "unstructured_grid",
+                                             "space_view", "reduced_rotated_gg", "lambert_lam"};
         for (const auto& name : names) {
             EXPECT(str.str().find(name) != std::string::npos);
         }

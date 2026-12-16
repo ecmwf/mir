@@ -523,6 +523,7 @@ private:
 
 
 const RepresentationBuilder<Lambert> LAMBERT("lambert");
+const RepresentationBuilder<Lambert> LAMBERT_LAM("lambert_lam");  // GRIB2 template 3.33, as Lambert (template 3.30)
 const RepresentationBuilder<LambertAzimuthalEqualArea> LAMBERT_AZIMUTHAL_EQUAL_AREA("lambert_azimuthal_equal_area");
 const RepresentationBuilder<PolarStereographic> POLAR_STEREOGRAPHIC("polar_stereographic");
 const RepresentationBuilder<RegularXY> ALBERS("albers");
