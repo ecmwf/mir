@@ -166,6 +166,12 @@ CASE("space_view (GRIB): points beyond the visible disc skipped, values by index
 }
 
 
+// (the area crop, as the crop actions do it)
+struct Crop : action::Area {
+    using action::Area::apply;
+};
+
+
 CASE("space_view (GRIB): points beyond the visible disc skipped, by index (area)") {
     // the points beyond the visible disc skipped and the others kept by index (see above), when cropping
     const keys_t sector{{"Nx", 16},      {"Ny", 16},  {"dx", 3622}, {"dy", 3622},    {"Xp", 1856000},
@@ -181,11 +187,6 @@ CASE("space_view (GRIB): points beyond the visible disc skipped, by index (area)
             ++valid;
         }
     }
-
-    // (the area crop, as the crop actions do it)
-    struct Crop : action::Area {
-        using action::Area::apply;
-    };
 
     util::BoundingBox bbox;  // global
     util::IndexMapping mapping;
