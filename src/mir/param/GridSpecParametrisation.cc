@@ -294,7 +294,7 @@ bool GridSpecParametrisation::cached(const std::string& name) const {
 bool GridSpecParametrisation::has(const std::string& name) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
-    if (static const std::string LL{"latitudes/longitudes"}; name == LL) {
+    if (const std::string LL{"latitudes/longitudes"}; name == LL) {
         return cached("latitudes") && cached("longitudes");
     }
 

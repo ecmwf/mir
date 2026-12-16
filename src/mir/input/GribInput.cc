@@ -854,7 +854,7 @@ bool GribInput::has(const std::string& name) const {
         return true;
     }
 
-    if (static const std::string LL{"latitudes/longitudes"}; name == LL) {
+    if (const std::string LL{"latitudes/longitudes"}; name == LL) {
         ASSERT(latitudes_.size() == longitudes_.size());
         return !latitudes_.empty();
     }

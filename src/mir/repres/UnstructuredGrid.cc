@@ -220,11 +220,11 @@ public:
         info.extra_set("uuidOfHGrid", ptr->uid().c_str());
 
         const auto& catalog = ptr->catalog();
-        if (static const std::string key{"icon_number_of_grid_used"}; catalog.has(key)) {
+        if (const std::string key{"icon_number_of_grid_used"}; catalog.has(key)) {
             info.extra_set("numberOfGridUsed", static_cast<long>(catalog.get_unsigned(key)));
         }
 
-        if (static const std::string key{"icon_number_of_grid_in_reference"}; catalog.has(key)) {
+        if (const std::string key{"icon_number_of_grid_in_reference"}; catalog.has(key)) {
             info.extra_set("numberOfGridInReference", static_cast<long>(catalog.get_unsigned(key)));
         }
     }
