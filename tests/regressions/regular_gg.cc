@@ -71,6 +71,33 @@ CASE("to regular_ll: regrid") {
 }
 
 
+CASE("to rotated_ll: identity rotation") {
+    // a rotation of no effect (south pole at -90, 0) is the same as no rotation: the same grid and values
+
+    SECTION("global input") {
+        const std::string input = "{artificialInput:gridspec,gridSpec:{grid:F32}}";
+
+        auto rotated   = run(input, {{"grid", "2/2"}, {"rotation", "-90/0"}});
+        auto unrotated = run(input, {{"grid", "2/2"}});
+
+        EXPECT_EQUAL(get(rotated, "gridType"), "regular_ll");
+        EXPECT_EQUAL(different_keys(rotated.get(), unrotated.get()), "");
+    }
+
+    SECTION("regional input, with an area") {
+        // the output bounding box is projected (by the rotation), which used to fail ("Unexpected index", that is
+        // std::bad_variant_access) for an identity rotation
+        const std::string input = "{artificialInput:gridspec,gridSpec:{area:[90,0,0,180],grid:F32}}";
+
+        auto rotated   = run(input, {{"grid", "2/2"}, {"rotation", "-90/0"}, {"area", "60/30/30/60"}});
+        auto unrotated = run(input, {{"grid", "2/2"}, {"area", "60/30/30/60"}});
+
+        EXPECT_EQUAL(get(rotated, "gridType"), "regular_ll");
+        EXPECT_EQUAL(different_keys(rotated.get(), unrotated.get()), "");
+    }
+}
+
+
 }  // namespace mir::tests::regressions
 
 
