@@ -282,6 +282,17 @@ CASE("grid2grid: intermediate grid") {
 }
 
 
+CASE("grid=source: gridded input as is") {
+    const GriddedField field;
+
+    param::SimpleParametrisation user;
+    user.set("grid", "source");
+
+    Plan plan(user, field);
+    EXPECT(plan.find("Save") == 0);
+}
+
+
 }  // namespace mir::tests::unit
 
 

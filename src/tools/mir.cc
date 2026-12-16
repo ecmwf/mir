@@ -81,7 +81,9 @@ struct MIR : MIRTool {
         //==============================================
         options_.push_back(new Separator("Interpolation"));
         options_.push_back(new FactoryOption<key::grid::GridPattern>(
-            "grid", "Interpolate to given grid (following a recognizable regular expression)"));
+            "grid",
+            "Interpolate to given grid (following a recognizable regular expression), or 'source' (spectral input "
+            "to the Gaussian grid of its truncation, gridded input as is)"));
         options_.push_back(new SimpleOption<size_t>("regular",
                                                     "Interpolate to the regular Gaussian grid N (regular_gg), with N "
                                                     "the number of parallels between pole and equator (N>=2)"));
