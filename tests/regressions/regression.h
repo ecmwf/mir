@@ -182,10 +182,10 @@ inline std::string different_keys(codes_handle* a, codes_handle* b) {
 
 
 /// Post-processing an artificial input (as the mir tool with --input) to GRIB, checking the action and grid plans
-/// (as --dump-action-plan-file and --dump-grid-plan-file, a grid plan starting with '#' commented), the output message,
-/// encoded identically by GRIB keys and by gridSpec (MIR_GRIDSPEC_GRIB_OUTPUT)
-inline handle_t run(const std::string& input, const options_t& options, const std::string& actionPlan,
-                    const std::string& gridPlan) {
+/// (as --dump-action-plan-file and --dump-grid-plan-file, a grid plan starting with '#' commented, either not checked
+/// if not given), the output message, encoded identically by GRIB keys and by gridSpec (MIR_GRIDSPEC_GRIB_OUTPUT)
+inline handle_t run(const std::string& input, const options_t& options, const std::string& actionPlan = "",
+                    const std::string& gridPlan = "") {
     auto encode = [&](bool gridspec) {
         ::setenv("MIR_GRIDSPEC_GRIB_OUTPUT", gridspec ? "1" : "0", 1);
 
@@ -213,8 +213,11 @@ inline handle_t run(const std::string& input, const options_t& options, const st
         output::GribMemoryOutput out(buffer.data(), buffer.size());
         job.execute(*in, out);
 
-        EXPECT_EQUAL(contents(actionPlanFile), actionPlan);
-        if (gridPlan.rfind('#', 0) != 0) {
+        if (!actionPlan.empty()) {
+            EXPECT_EQUAL(contents(actionPlanFile), actionPlan);
+        }
+
+        if (!gridPlan.empty() && gridPlan.rfind('#', 0) != 0) {
             EXPECT_EQUAL(contents(gridPlanFile), gridPlan);
         }
 
