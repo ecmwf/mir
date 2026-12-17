@@ -318,6 +318,51 @@ CASE("projected grids by GRIB keys, and by their gridspec: same grid, same GRIB 
 }
 
 
+CASE("lambert_lam (GRIB2 template 3.33): as lambert (template 3.30), by eckit::geo") {
+    // the same keys as lambert: the same eckit::geo grid (Lambert conformal conic), encoded as lambert
+    SECTION("by GRIB keys") {
+        const std::string LAMBERT_LAM = "gridType=lambert_lam" + LAMBERT.substr(LAMBERT.find(';'));
+
+        RepresentationHandle lam(by_keys(LAMBERT_LAM));
+        RepresentationHandle lambert(by_keys(LAMBERT));
+
+        EXPECT_EQUAL(lam->grid().type(), "regular_xy");
+        EXPECT_EQUAL(lam->grid().projection().spec().get_string("type"), "lcc");
+        EXPECT(lam->sameAs(*lambert));
+
+        grib_info info;
+        lam->fillGrib(info);
+        EXPECT_EQUAL(info.grid.grid_type, CODES_UTIL_GRID_SPEC_LAMBERT_CONFORMAL);
+    }
+
+    SECTION("by GRIB message") {
+        // Belgium, 2.5 km (as ecCodes' lambert_lam.grib2)
+        const keys_t keys{{"Nx", 49},
+                          {"Ny", 69},
+                          {"shapeOfTheEarth", 6},
+                          {"latitudeOfFirstGridPointInDegrees", 51.199433},
+                          {"longitudeOfFirstGridPointInDegrees", 4.038959},
+                          {"LaDInDegrees", 51.967},
+                          {"LoVInDegrees", 4.9},
+                          {"Latin1InDegrees", 51.967},
+                          {"Latin2InDegrees", 51.967},
+                          {"DxInMetres", 2500},
+                          {"DyInMetres", 2500},
+                          {"jScansPositively", 1}};
+
+        RepresentationHandle lam(representation(message("lambert_lam", keys, 49 * 69)));
+        RepresentationHandle lambert(representation(message("lambert", keys, 49 * 69)));
+
+        EXPECT_EQUAL(lam->numberOfPoints(), 49 * 69);
+        EXPECT_EQUAL(lam->grid().type(), "regular_xy");
+        EXPECT(lam->sameAs(*lambert));
+
+        const auto first = std::get<PointLonLat>(lam->canonicalGridUnrotated().first_point());
+        EXPECT(eckit::geo::points_equal(first, PointLonLat{4.038959, 51.199433}, 1e-6));
+    }
+}
+
+
 CASE("RegularXY: GRIB encoding of the figure, and by edition") {
     const std::string R_GRIB1 = ";radius=6367470";
 
