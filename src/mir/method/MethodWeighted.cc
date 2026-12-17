@@ -593,8 +593,9 @@ void MethodWeighted::applyMasks(WeightMatrix& W, const lsm::LandSeaMasks& masks)
 
         // correct weight of non-matching input point weight contribution
         double sum       = 0.;
+        size_t count     = 0;
         bool row_changed = false;
-        for (it = W.begin(i); it != W.end(i); ++it) {
+        for (it = W.begin(i); it != W.end(i); ++it, ++count) {
 
             ASSERT(it.col() < imask.size());
 
@@ -609,7 +610,7 @@ void MethodWeighted::applyMasks(WeightMatrix& W, const lsm::LandSeaMasks& masks)
         if (row_changed && !eckit::types::is_approximately_equal(sum, 0.)) {
             ++fix;
             for (it = W.begin(i); it != W.end(i); ++it) {
-                *it /= sum;
+                *it = count == 1 ? 1. : *it / sum;  // (exactly 1, as in WeightMatrix::cleanup)
             }
         }
     }

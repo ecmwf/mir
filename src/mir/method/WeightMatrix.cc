@@ -81,6 +81,16 @@ void WeightMatrix::cleanup(const double& pruneEpsilon) {
                 }
             }
         }
+
+        // a single weight near 1 is exactly 1, so it doesn't depend on rounding (compilers and their options); if other
+        // weights are left they contribute (they can be negative), so a weight near 1 isn't changed
+        if (non_zero == 1) {
+            for (iterator it = begin(i); it != end(i); ++it) {
+                if (*it != 0. && std::abs(*it - 1.) < pruneEpsilon) {
+                    *it = 1.;
+                }
+            }
+        }
     }
 
     if (fixed > 0) {
