@@ -184,6 +184,32 @@ CASE("WeightMatrix") {
     }
 
 
+    SECTION("cleanup: a single weight near 1 is 1") {
+        WeightMatrix A(5, 3);
+        A.setFromTriplets({
+            {0, 0, 0.99},  // near 1
+            {1, 0, 0.99},  // near 1, after removing the small weight
+            {1, 1, 0.01},
+            {2, 0, 0.5},   // not near 1
+            {3, 0, 0.99},  // near 1, but not single
+            {3, 1, 0.5},
+            {3, 2, -0.49},
+            {4, 0, 1.},  // 1
+        });
+
+        A.cleanup(0.1);
+
+        EXPECT_EQUAL(A.nonZeros(), 7);
+        EXPECT(weight(A, 0, 0) == 1.);
+        EXPECT(weight(A, 1, 0) == 1.);
+        EXPECT(weight(A, 2, 0) == 0.5);
+        EXPECT(weight(A, 3, 0) == 0.99);
+        EXPECT(weight(A, 3, 1) == 0.5);
+        EXPECT(weight(A, 3, 2) == -0.49);
+        EXPECT(weight(A, 4, 0) == 1.);
+    }
+
+
     SECTION("save, load") {
         const eckit::TmpDir dir;
         const auto path = dir / "W.mat";

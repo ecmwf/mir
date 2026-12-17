@@ -42,7 +42,8 @@ int WeightCacheTraits::version() {
     // 21: finite element mesh nodes and output points on the input grid's figure
     // 22: coordinates compared to PointLonLat::EPS (longitudes were fractions), as of eckit::geo
     // 23: neighbours as near (within distance-tolerance) by index, the same on any platform
-    return 23;
+    // 24: single weights near 1 (within prune-epsilon) are 1
+    return 24;
 }
 
 
