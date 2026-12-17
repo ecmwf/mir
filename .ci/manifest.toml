@@ -106,6 +106,13 @@ site = "hpc-batch"
 time = "01:00:00"
 
 [[matrix.build-hpc.include]]
+cxx-compiler = "g++-15"
+platform = "hpc-atos-gnu"
+modules = ["load prgenv/gnu", "unload gcc", "load gcc/15.2.0", "load cmake", "load ninja", "load aec/1.1.6"]
+c-compiler-binary = "gcc"
+cxx-compiler-binary = "g++"
+
+[[matrix.build-hpc.include]]
 cxx-compiler = "icpc-2023.2.0"
 platform = "hpc-atos-intel"
 modules = ["load prgenv/intel", "unload intel", "load intel/2023.2.0", "load cmake", "load ninja", "load aec/1.1.6"]
