@@ -59,7 +59,7 @@ int Shmget::shmget(key_t key, size_t size) {
     // The kernel rounds shmsize up to the huge-page boundary itself; fall back to regular
     // pages if huge pages aren't available/reserved on this node.
     static const bool hugetlb =
-        eckit::LibResource<bool, LibMir>("mir-shared-memory-loader-hugepages;$MIR_CACHE_SHM_HUGETLB", true);
+        eckit::LibResource<bool, LibMir>("mir-shared-memory-loader-hugepages;$MIR_CACHE_SHM_HUGETLB", false);
     const int shmid = shmget(key, size, hugetlb ? (shmflg | SHM_HUGETLB) : shmflg);
 #else
     const int shmid = shmget(key, size, shmflg);
