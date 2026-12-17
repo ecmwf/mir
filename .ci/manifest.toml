@@ -28,6 +28,16 @@ repo = "ecmwf/atlas"
 package = "atlas"
 ref = "develop"
 compiler-inputs = ["cxx-compiler"]
+unless = { cxx-compiler = ["icpc-2021.4.0-cy49r2", "icpc-2023.2.0-cy50r2"] }
+
+# The CY49r2/CY50r2 production lanes build the MPI variants, as the IFS does.
+[[deps]]
+repo = "ecmwf/atlas"
+package = "atlas"
+ref = "develop"
+compiler-inputs = ["cxx-compiler"]
+options = "mpi"
+when = { cxx-compiler = ["icpc-2021.4.0-cy49r2", "icpc-2023.2.0-cy50r2"] }
 
 [matrix.build]
 triggers = ["upstream-change", "rebuild-request"]
@@ -92,29 +102,39 @@ python-version = "3.13"
 [[matrix.python.include]]
 python-version = "3.14"
 
-# HPC off along with the ARC runners (hpc-submit): lanes disabled until they are back.
-# [matrix.build-hpc]
-# execution = "hpc-atos"
-# container-credentials = true
-# triggers = ["upstream-change", "rebuild-request"]
+# The IFS production environments on Atos.
+[matrix.build-hpc]
+packages = ["mir"]
+execution = "hpc-atos"
+container-credentials = "ECCR_PULL_ATOS_CITESTER"
+triggers = ["upstream-change", "rebuild-request"]
 
-# [matrix.build-hpc.defaults]
-# job-script = "./.ci/hpc/build.sh.j2"
-# cxx-compiler = "g++-8"
-# build-type = "RelWithDebInfo"
-# runs-on = "hpc-submit"
-# container = "eccr.ecmwf.int/private-ci-images/ubuntu24.04-internal-tools"
-# site = "hpc-batch"
-# platform = "hpc-atos-gnu"
-# # gcc/old, not a version number: as of now gives you 8.5.0
-# # `module avail gcc` lists no 8.5.0 to pin directly.
-# modules = ["load prgenv/gnu", "unload gcc", "load gcc/old", "load cmake", "load ninja"]
-# c_compiler_binary = "gcc"
-# cxx_compiler_binary = "g++"
-# time = "01:00:00"
+[matrix.build-hpc.defaults]
+job-script = "./.ci/hpc/build.sh.j2"
+build-type = "RelWithDebInfo"
+runs-on = "hpc"
+container = "eccr.ecmwf.int/private-ci-images-atos-citester/ubuntu24.04-hpc-runner:latest"
+site = "hpc-batch"
+platform = "hpc-atos-intel"
+time = "01:30:00"
 
-# [[matrix.build-hpc.include]]
-# options = ""
+# CY49r2 (ERA6) production environment
+# See: https://github.com/ecmwf-ifs/ifs-bundle/blob/CY49R2/arch/ecmwf/hpc2020/intel/2021.4.0/hpcx-openmpi/2.9.0/env.sh
+[[matrix.build-hpc.include]]
+cxx-compiler = "icpc-2021.4.0-cy49r2"
+platform = "hpc-atos-intel"
+modules = ["load prgenv/intel", "unload intel", "load intel/2021.4.0", "load hpcx-openmpi/2.9.0", "load intel-mkl/19.0.5", "load python3/3.11.8-01", "load fftw/3.3.9", "load netcdf4/4.9.2", "load hdf5/1.14.3", "load eigen/3.3.7", "load cmake/3.25.2", "load ninja/1.10.0", "load fcm/2019.05.0", "load aec/1.1.4", "load proj/9.3.1"]
+c-compiler-binary = "icc"
+cxx-compiler-binary = "icpc"
+
+# CY50r2 production environment
+# See: https://github.com/ecmwf-ifs/ifs-bundle/blob/CY50R2/arch/ecmwf/hpc2020/intel/2023.2.0/hpcx-openmpi/2.9.0/env.sh
+[[matrix.build-hpc.include]]
+cxx-compiler = "icpc-2023.2.0-cy50r2"
+platform = "hpc-atos-intel"
+modules = ["load prgenv/intel", "unload intel", "load intel/2023.2.0", "load hpcx-openmpi/2.9.0", "load intel-mkl/19.0.5", "load python3/3.11.8-01", "load fftw/3.3.10", "load netcdf4/4.9.2", "load hdf5/1.14.3", "load eigen/3.4.0", "load qhull/8.1-alpha1", "load cmake/3.28.3", "load ninja/1.10.0", "load fcm/2019.05.0", "load aec/1.1.4", "load proj/9.3.1"]
+c-compiler-binary = "icc"
+cxx-compiler-binary = "icpc"
 
 [[trigger-downstream]]
 repo = "ecmwf/multio"
