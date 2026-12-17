@@ -247,6 +247,12 @@ private:
 const GridSpecPattern GRIDSPEC_PATTERN("^[{].*[}]$");
 
 
+// Grid names of eckit::geo, registered as they are (e.g. LAEA-EFAS-5km) or by pattern (e.g. CS-LFR-56)
+bool is_eckit_geo_name(const std::string& name) {
+    return eckit::geo::GridSpecByName::has_name(name) || eckit::geo::GridSpecByName::instance().matches(name);
+}
+
+
 }  // namespace
 
 
@@ -385,17 +391,23 @@ std::string Grid::canonical(const std::string& name, const param::MIRParametrisa
         return match;
     }
 
-    return eckit::geo::GridSpecByName::has_name(name) ? name : "";
+    return is_eckit_geo_name(name) ? name : "";
 }
 
 
 bool Grid::get(const std::string& key, std::string& value, const param::MIRParametrisation& param) {
     std::string name;
-    if (!param.get(key, name)) {
+    if (!param.get(key, name) || name.empty()) {
         return false;
     }
 
     value = canonical(name, param);
+
+    // an unknown grid is not ignored, as if none was requested (except source, of gridded fields: the input grid)
+    if (value.empty() && !SOURCE.match(name)) {
+        throw exception::UserError("Grid: unknown '" + name + "'");
+    }
+
     return !value.empty();
 }
 
@@ -422,7 +434,7 @@ const Grid& Grid::lookup(const std::string& key) {
 
     // Look for eckit::geo grid names
     // This adds the new Grid to the map
-    if (eckit::geo::GridSpecByName::has_name(key)) {
+    if (is_eckit_geo_name(key)) {
         return *(new GridSpec(key));
     }
 

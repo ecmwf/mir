@@ -8,6 +8,7 @@
 #include <cmath>
 #include <map>
 #include <ostream>
+#include <set>
 #include <utility>
 
 #include "eckit/geo/grid/Reduced.h"
@@ -17,6 +18,8 @@
 #include "eckit/geo/projection/Rotation.h"
 
 #include "mir/util/Exceptions.h"
+#include "mir/util/Log.h"
+#include "mir/util/Mutex.h"
 
 
 namespace mir::param {
@@ -39,6 +42,25 @@ const Rotation* rotation(const Grid& grid) {
 }
 
 
+void warn_generic_unstructured(const std::string& type) {
+    // grids unstructured by nature
+    static const std::set<std::string> unstructured{"unstructured", "unstructured_llh", "FESOM", "ICON", "ORCA"};
+
+    if (unstructured.find(type) != unstructured.end()) {
+        return;
+    }
+
+    static util::recursive_mutex mutex;
+    static std::set<std::string> warned;
+
+    util::lock_guard<util::recursive_mutex> lock(mutex);
+    if (warned.insert(type).second) {
+        Log::warning() << "Grid type '" << type << "' is handled as a generic unstructured grid (by its points)"
+                       << std::endl;
+    }
+}
+
+
 std::string grib_grid_type(const Grid& grid) {
     // GRIB gridType (unrotated, rotated), other grids are represented by their gridspec
     static const std::map<std::string, std::pair<std::string, std::string>> types{
@@ -54,6 +76,7 @@ std::string grib_grid_type(const Grid& grid) {
 
     auto it = types.find(grid.type());
     if (it == types.end()) {
+        warn_generic_unstructured(grid.type());
         return "unstructured_grid";
     }
 

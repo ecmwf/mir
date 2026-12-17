@@ -55,8 +55,8 @@ public:
     virtual bool isGaussian() const;  // non-rotated Gaussian grid
 
     static size_t default_gaussian_number() { return 64; }
-    static std::string canonical(const std::string& name, const param::MIRParametrisation&);  // empty if unknown
-    static bool get(const std::string& key, std::string& value, const param::MIRParametrisation&);
+    static std::string canonical(const std::string& name, const param::MIRParametrisation&);        // empty if unknown
+    static bool get(const std::string& key, std::string& value, const param::MIRParametrisation&);  // throws if unknown
     static const Grid& lookup(const std::string& key);
 
     static void list(std::ostream&);

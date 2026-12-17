@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 
+#include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -10,6 +12,7 @@
 #include "eckit/geo/PointLonLat.h"
 #include "eckit/geo/area/BoundingBox.h"
 #include "eckit/geo/eckit_geo_config.h"
+#include "eckit/log/Log.h"
 #include "eckit/testing/Test.h"
 
 #include "mir/api/MIRJob.h"
@@ -24,6 +27,35 @@
 
 
 namespace mir::repres::tests {
+
+
+CASE("GridSpec grids handled as generic unstructured grids: a warning, once") {
+    std::ostringstream log;
+
+    struct capture_t {
+        explicit capture_t(std::ostream& log) { eckit::Log::warning().setStream(log); }
+        ~capture_t() { eckit::Log::warning().setStream(std::cout); }
+    } const capture(log);
+
+    auto grid_type = [](const std::string& gridspec) {
+        const std::unique_ptr<param::MIRParametrisation> param(new param::GridSpecParametrisation(gridspec));
+        std::string type;
+        ASSERT(param->get("gridType", type));
+        return type;
+    };
+
+    // unstructured by nature, or of a representation of their own
+    EXPECT_EQUAL(grid_type("{grid: eORCA1_T}"), "unstructured_grid");
+    EXPECT_EQUAL(grid_type("{grid: O8}"), "reduced_gg");
+    EXPECT(log.str().find("generic unstructured grid") == std::string::npos);
+
+    EXPECT_EQUAL(grid_type("{grid: CS-LFR-4}"), "unstructured_grid");
+    const auto once = log.str();
+    EXPECT(once.find("generic unstructured grid") != std::string::npos);
+
+    EXPECT_EQUAL(grid_type("{grid: CS-LFR-8}"), "unstructured_grid");
+    EXPECT_EQUAL(log.str(), once);
+}
 
 
 CASE("GridSpec input/output") {
