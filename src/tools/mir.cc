@@ -90,9 +90,6 @@ struct MIR : MIRTool {
             "Atlas/Trans polar latitudes cut where the Legendre polynomials are negligible, auto (default), off, or "
             "the threshold (type 'mp' only)"));
         options_.push_back(new SimpleOption<std::string>(
-            "atlas-trans-pole-winds",
-            "Atlas/Trans winds on pole rows, analytical (default) or shifted, as type 'local' (type 'mp' only)"));
-        options_.push_back(new SimpleOption<std::string>(
             "atlas-trans-legendre",
             "Atlas/Trans Legendre polynomials, on-the-fly (default, no Legendre cache) or table (cached, as "
             "legendre-loader) (type 'mp' only)"));
