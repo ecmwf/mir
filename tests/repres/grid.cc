@@ -40,6 +40,7 @@ CASE("Grid: by name, pattern or specification") {
         {"F32", "namedgrid", true, 32},
         {"1/1", "regular-ll", false, 90},
         {"0.5/2", "regular-ll", false, 45},
+        {"CS-LFR-4", "gridspec", false, Grid::default_gaussian_number()},
         {"{grid: O32}", "gridspec", true, 32},
         {"{grid: F32}", "gridspec", true, 32},
         {"{grid: O32, rotation: [-40, 22]}", "gridspec", false, 32},
@@ -113,6 +114,13 @@ CASE("Grid: representations") {
         RepresentationHandle efas(laea.representation());
         EXPECT_EQUAL(efas->numberOfPoints(), 1000 * 950);
         EXPECT_THROWS_AS(laea.representation(rotation), exception::UserError);
+
+        // a cubed sphere (6 faces of 4 x 4 cells), by its name or specification
+        const std::vector<std::string> names{"CS-LFR-4", "cs-lfr-4", "{grid: CS-LFR-4}"};
+        for (const auto& name : names) {
+            RepresentationHandle cs(Grid::lookup(name).representation());
+            EXPECT_EQUAL(cs->numberOfPoints(), 6 * 4 * 4);
+        }
     }
 }
 
@@ -128,13 +136,9 @@ CASE("Grid: canonical names, lookup and list") {
         };
 
         const std::vector<test_t> tests{
-            {"o32", "O32"},
-            {"n32", "N32"},
-            {"f32", "F32"},
-            {"2/2", "2/2"},
-            {"0.50/1.0", "0.5/1"},
-            {"unknown", ""},
-            {"{grid: [1, 1]}", R"({"grid":[1,1]})"},
+            {"o32", "O32"},           {"n32", "N32"},        {"f32", "F32"},
+            {"2/2", "2/2"},           {"0.50/1.0", "0.5/1"}, {"LAEA-EFAS-5km", "LAEA-EFAS-5km"},
+            {"CS-LFR-4", "CS-LFR-4"}, {"unknown", ""},       {"{grid: [1, 1]}", R"({"grid":[1,1]})"},
         };
 
         for (const auto& test : tests) {
@@ -159,7 +163,7 @@ CASE("Grid: canonical names, lookup and list") {
     }
 
 
-    SECTION("get (canonical, if set and known)") {
+    SECTION("get (canonical, if set)") {
         param::SimpleParametrisation param;
 
         std::string value;
@@ -169,8 +173,12 @@ CASE("Grid: canonical names, lookup and list") {
         EXPECT(Grid::get("grid", value, param));
         EXPECT_EQUAL(value, "O16");
 
+        param.set("grid", "CS-LFR-4");
+        EXPECT(Grid::get("grid", value, param));
+
+        // unknown grids are not ignored
         param.set("grid", "unknown");
-        EXPECT_NOT(Grid::get("grid", value, param));
+        EXPECT_THROWS_AS(Grid::get("grid", value, param), exception::UserError);
     }
 
 
@@ -224,7 +232,7 @@ CASE("Grid: target (by user and field parametrisations)") {
          },
          0, "namedgrid", "O32", true, true, 32},
         {"grid (regular lat/lon)", grid("1/1"), 0, "regular-ll", "1/1", false, false, 90},
-        {"grid (unknown)", grid("unknown"), 0, "", "", false, false, 0},
+        {"grid (source, of a gridded field)", grid("source"), 0, "", "", false, false, 0},
         {"reduced", N("reduced"), 0, "reduced-gg", "", true, false, 32},
         {"regular", N("regular"), 0, "regular-gg", "", true, false, 32},
         {"octahedral", N("octahedral"), 0, "octahedral-gg", "", true, false, 32},
@@ -257,6 +265,16 @@ CASE("Grid: target (by user and field parametrisations)") {
             EXPECT_EQUAL(target.rotated, test.rotated);
             EXPECT_EQUAL(target.gaussianNumber, test.gaussianNumber);
         }
+    }
+
+
+    SECTION("grid (unknown)") {
+        param::SimpleParametrisation user;
+        user.set("grid", "unknown");
+
+        param::SimpleParametrisation field;
+        param::CombinedParametrisation param(user, field, field);
+        EXPECT_THROWS_AS(key::grid::Target{param}, exception::UserError);
     }
 }
 

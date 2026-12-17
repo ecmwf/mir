@@ -6,7 +6,7 @@
 
 #include "mir/method/knn/KNearestNeighbours.h"
 
-#include "mir/method/knn/distance/InverseDistanceWeightingSquared.h"
+#include "mir/method/knn/distance/NearestNeighbour.h"
 
 
 namespace mir::method::knn {
@@ -20,7 +20,7 @@ private:
     bool sameAs(const Method&) const override;
     const distance::DistanceWeighting& distanceWeighting() const override;
 
-    distance::InverseDistanceWeightingSquared distanceWeighting_;
+    distance::NearestNeighbour distanceWeighting_;
 };
 
 
