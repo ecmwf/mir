@@ -19,6 +19,13 @@ ci-pre-commit = false
 add-to-path = ["bin"]
 
 [[deps]]
+repo = "ecmwf/eckit"
+package = "eckit"
+ref = "2.5.1"
+compiler-inputs = ["cxx-compiler"]
+options = "eckit-geo"
+
+[[deps]]
 repo = "ecmwf/eccodes"
 package = "eccodes"
 ref = "develop"
