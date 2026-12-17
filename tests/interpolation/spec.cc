@@ -26,9 +26,9 @@ static const auto L{
 static const auto B{
     R"({"type":"bilinear","non-linear":["missing-if-heaviest-missing"],"finite-element-validate-mesh":false,"finite-element-projection-fail":"missing-value"})"};
 static const auto NN{
-    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-weighting":"inverse-distance-weighting-squared"})"};
+    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-weighting":"nearest-neighbour"})"};
 static const auto NN2{
-    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-tolerance":2,"distance-weighting":"inverse-distance-weighting-squared"})"};
+    R"({"type":"nearest-neighbour","non-linear":["missing-if-heaviest-missing"],"nearest-method":"nearest-neighbour-with-lowest-index","distance-tolerance":2,"distance-weighting":"nearest-neighbour"})"};
 static const auto GBA{R"({"type":"grid-box-average","non-linear":["missing-if-heaviest-missing"]})"};
 static const auto GBMAX{
     R"({"type":"grid-box-statistics","non-linear":["missing-if-heaviest-missing"],"interpolation-statistics":"maximum"})"};
