@@ -23,7 +23,6 @@ repo = "ecmwf/eckit"
 package = "eckit"
 ref = "2.5.1"
 compiler-inputs = ["cxx-compiler"]
-options = "eckit-geo"
 
 [[deps]]
 repo = "ecmwf/eccodes"
@@ -84,12 +83,13 @@ time = "01:30:00"
 
 [[matrix.build-hpc.include]]
 
-[[matrix.build-hpc.include]]
-cxx-compiler = "g++-15"
-platform = "hpc-atos-gnu"
-modules = ["load prgenv/gnu", "unload gcc", "load gcc/15.2.0", "load cmake", "load ninja", "load aec/1.1.6"]
-c-compiler-binary = "gcc"
-cxx-compiler-binary = "g++"
+# commented out since not available in eckit 2.5.1
+# [[matrix.build-hpc.include]]
+# cxx-compiler = "g++-15"
+# platform = "hpc-atos-gnu"
+# modules = ["load prgenv/gnu", "unload gcc", "load gcc/15.2.0", "load cmake", "load ninja", "load aec/1.1.6"]
+# c-compiler-binary = "gcc"
+# cxx-compiler-binary = "g++"
 
 [[matrix.build-hpc.include]]
 cxx-compiler = "icpc-2023.2.0"
