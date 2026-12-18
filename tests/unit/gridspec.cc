@@ -46,7 +46,7 @@ CASE("GridSpec input/output") {
         {"{grid: [20, 10]}", R"({"grid":[20,10]})", 342, true},               //
         {"{pl: [20, 24, 24, 20]}", R"({"grid":"O2"})", 88, true},             //
         {"{grid: o8}", R"({"grid":"O8"})", 544, true},                        //
-        {"{grid: h2_ring}", R"({"grid":"H2"})", 48, false},                   // NOTE: HEALPix is non-croppable
+        {"{grid: hr2}", R"({"grid":"H2"})", 48, false},                   // NOTE: HEALPix is non-croppable
         {"{grid: h2n}", R"({"grid":"H2","order":"nested"})", 48, false},      // NOTE: HEALPix is non-croppable
     };
 
