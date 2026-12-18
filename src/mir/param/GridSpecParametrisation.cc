@@ -163,19 +163,20 @@ struct MappingProjectionNone : ProjectionMapping {
 GridMapping* build_grid_mapping(const eckit::geo::Grid& grid) {
     const auto& type = grid.type();
 
-    return type == "regular-ll"   ? static_cast<GridMapping*>(new MappingGridRegularLL(grid))
-           : type == "regular-gg" ? static_cast<GridMapping*>(new MappingGridRegularGG(grid))
-           : type == "reduced-gg" ? static_cast<GridMapping*>(new MappingGridReducedGG(grid))
-           : type == "healpix"    ? static_cast<GridMapping*>(new MappingGridHEALPix(grid))
-           : type == "fesom" || type == "icon" || type == "orca"
-               ? static_cast<GridMapping*>(new MappingGridByUID(type, grid.uid()))
+    return type == "regular_ll"   ? static_cast<GridMapping*>(new MappingGridRegularLL(grid))
+           : type == "regular_gg" ? static_cast<GridMapping*>(new MappingGridRegularGG(grid))
+           : type == "reduced_gg" ? static_cast<GridMapping*>(new MappingGridReducedGG(grid))
+           : type == "HEALPix"    ? static_cast<GridMapping*>(new MappingGridHEALPix(grid))
+           : type == "FESOM"      ? static_cast<GridMapping*>(new MappingGridByUID("fesom", grid.uid()))
+           : type == "ICON"       ? static_cast<GridMapping*>(new MappingGridByUID("icon", grid.uid()))
+           : type == "ORCA"       ? static_cast<GridMapping*>(new MappingGridByUID("orca", grid.uid()))
                : throw exception::UserError("GridSpecParametrisation: unsupported grid mapping type: '" + type + "'");
 }
 
 
 AreaMapping* build_area_mapping(const eckit::geo::Area& area) {
     const auto& type = area.type();
-    return type == "bounding-box" ? static_cast<AreaMapping*>(new MappingAreaBoundingBox(area))
+    return type == "bounding_box" ? static_cast<AreaMapping*>(new MappingAreaBoundingBox(area))
            : type == "none"
                ? static_cast<AreaMapping*>(new MappingAreaNone(area))
                : throw exception::UserError("GridSpecParametrisation: unsupported area mapping type: '" + type + "'");
@@ -279,7 +280,7 @@ bool GridSpecParametrisation::get(const std::string& name, std::vector<int>& val
 
 bool GridSpecParametrisation::get(const std::string& name, std::vector<long>& value) const {
     if (name == "pl") {
-        if (grid_->type() == "reduced-gg") {
+        if (grid_->type() == "reduced_gg") {
             const auto& g = dynamic_cast<const eckit::geo::grid::reduced::ReducedGaussian&>(*grid_);
 
             value = g.pl();
