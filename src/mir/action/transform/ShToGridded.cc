@@ -177,9 +177,10 @@ void ShToGridded::transform(data::MIRField& field, const repres::Representation&
         parametrisation().get("caching", caching);
 
         auto j = trans_cache.find(key);
-        if (!legendreTables_) {
+        if (creator.supported() && !creator.cacheable()) {
 
-            // Legendre polynomials generated on the fly (no tables, so no Legendre cache)
+            // nothing to cache (as 'mp' by default: Legendre polynomials generated on the fly, FFT plans estimated),
+            // so no Legendre cache is created or loaded; with tables, or measured FFT plans, there is
             trans = atlas_trans_t(grid, domain, truncation, options_);
         }
         else if (j != trans_cache.end()) {
@@ -268,11 +269,6 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
             options_.set(option, value);
         }
     }
-
-
-    // Legendre polynomials: tables (cached) for types other than 'mp', or if requested; 'mp' generates them on the
-    // fly otherwise (its default)
-    legendreTables_ = type != "mp" || options_.getString("legendre", "on-the-fly") == "table";
 
 
     // TODO: MIR-183 let Trans decide the best Legendre transform method
