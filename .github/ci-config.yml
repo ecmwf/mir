@@ -1,7 +1,7 @@
 cmake_options: -DENABLE_BUILD_TOOLS=ON
 dependencies: |
   ecmwf/ecbuild
-  MathisRosenhauer/libaec@master
+  Deutsches-Klimarechenzentrum/libaec@refs/tags/v1.1.6
   ecmwf/eccodes
   ecmwf/eckit
   ecmwf/atlas
