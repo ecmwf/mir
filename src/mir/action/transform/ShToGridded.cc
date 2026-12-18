@@ -249,7 +249,8 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
     // Atlas/Trans options as "atlas-trans-<option>" ('_' as '-'), only set if requested (so the options, and their
     // digest, are otherwise unchanged); each option with whether it requires type 'mp'
     const std::vector<std::pair<std::string, bool>> transOptions{
-        {"precision", true}, {"matrix_multiply", false}, {"polar_cutoff", true}, {"legendre", true}};
+        {"legendre_precision", true}, {"fft_precision", true}, {"fft", false},
+        {"matrix_multiply", false},   {"polar_cutoff", true},  {"legendre", true}};
 
     for (const auto& transOption : transOptions) {
         const auto& option = transOption.first;

@@ -78,9 +78,14 @@ struct MIR : MIRTool {
         options_.push_back(
             new SimpleOption<std::string>("atlas-trans-type", "Atlas/Trans spectral transforms type (default 'mp')"));
         options_.push_back(new SimpleOption<std::string>(
-            "atlas-trans-precision",
-            "Atlas/Trans working precision of structured grids (Legendre polynomials and products, FFTs), fp64 "
-            "(default) or fp32; input/output stays fp64 (type 'mp' only)"));
+            "atlas-trans-legendre-precision",
+            "Atlas/Trans precision of the Legendre transforms (polynomials and products), fp64 (default) or fp32; "
+            "input/output stays fp64 (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-fft-precision", "Atlas/Trans precision of the FFTs, fp64 (default) or fp32 (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-fft",
+            "Atlas/Trans FFT backend: fftw-estimate, fftw-measure, mkl or pocketfft (default: the library's)"));
         options_.push_back(new SimpleOption<std::string>(
             "atlas-trans-matrix-multiply",
             "Atlas/Trans Legendre matrix multiplications: type 'mp' auto (default), builtin-kernel or blas; other "
