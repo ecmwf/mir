@@ -1,22 +1,16 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/RawInput.h"
 
+#include <cmath>
 #include <ostream>
 
 #include "mir/data/MIRField.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/MissingValue.h"
 
 
 namespace mir::input {
@@ -63,10 +57,22 @@ data::MIRField RawInput::field() const {
     auto n = repres->numberOfValues();
     ASSERT_VALUES_SIZE_EQ_ITERATOR_COUNT("RawInput", count_, n);
 
+    // NaN values are missing values (compared by equality, never true for NaN): as a declared missing value, else as
+    // a value absent from the values of all dimensions, from the default missing value (the lowest double) up
+    auto nanMissingValue =
+        hasMissing && !std::isnan(missingValue)
+            ? missingValue
+            : util::absent_value(values_, values_ + count_ * dimensions(), util::missing_value(metadata_));
+
     const auto* here = values_;
     for (size_t which = 0; which < dimensions(); ++which, here += count_) {
         MIRValuesVector values(here, here + count_);
-        repres->reorder(values);  // to canonical ordering
+        if (util::nan_to_missing(values, nanMissingValue)) {
+            field.missingValue(nanMissingValue);
+            field.hasMissing(true);
+        }
+
+        repres->reorderToCanonical(values);
 
         field.update(values, which);
     }

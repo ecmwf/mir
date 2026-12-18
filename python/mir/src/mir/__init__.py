@@ -1,11 +1,5 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
 
 
 import findlibs
@@ -14,6 +8,12 @@ findlibs.load("mir")
 
 from eckit.geo import Grid
 from mir._mir import *
+from mir._mir_action import Action
+from mir._mir_interpolation import Interpolation
+from mir.gridspec import gridspec_from_file
+
+from mir import action  # isort: skip
+from mir import interpolation  # isort: skip
 
 __lib_version__ = version()
 __git_sha1__ = git_sha1()

@@ -1,19 +1,10 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include "mir/repres/gauss/Gaussian.h"
-#include "mir/util/ScanningMode.h"
 
 
 namespace mir::repres::gauss::regular {
@@ -28,7 +19,7 @@ public:
 
     explicit Regular(const param::MIRParametrisation&);
     explicit Regular(size_t N, const util::BoundingBox& = util::BoundingBox(), double angularPrecision = 0,
-                     const std::string& = util::ScanningMode::default_scanning_mode());
+                     const std::string& order = {});
 
     // -- Destructor
 
@@ -61,11 +52,11 @@ protected:
     size_t k_;
     size_t Ni_;
     size_t Nj_;
-    util::ScanningMode scan_;
+    std::string order_;
 
     // -- Methods
 
-    void correctWestEast(Longitude& w, Longitude& e) const;
+    void correctWestEast(double& w, double& e) const;
     void setNiNj();
 
     // -- Overridden methods
@@ -95,14 +86,13 @@ private:
 
     // -- Methods
 
-    eckit::Fraction getSmallestIncrement() const;
+    double getSmallestIncrement() const;
 
     // -- Overridden methods
 
     // from Representation
     size_t frame(MIRValuesVector&, size_t size, double missingValue) const override;
-    const std::string& order() const override { return scan_.order(); }
-    void reorder(MIRValuesVector&) const override;
+    const std::string& order() const override { return order_; }
     size_t numberOfPoints() const override;
     bool getLongestElementDiagonal(double&) const override;
     void json(eckit::JSON&) const override;

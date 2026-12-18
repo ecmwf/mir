@@ -1,17 +1,10 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
+#include <set>
 #include <string>
 
 #include "eckit/config/Configured.h"
@@ -59,19 +52,29 @@ public:
     void execute(input::MIRInput&, output::MIROutput&) const;
     void execute(input::MIRInput&, output::MIROutput&, util::MIRStatistics&) const;
 
+    /// Actions (specs) for the input, as a JSON list (independent of dryrun and dump options)
+    std::string action_plan_json(input::MIRInput&) const;
+
+    /// Grids (specs) of the input and after each action, executing to no output, as a JSON list (independent of
+    /// dryrun and dump options)
+    std::string grid_plan_json(input::MIRInput&) const;
+
+    /// interpolation is a method name, or a spec {type: name, option: value, ...} setting its options (which can then
+    /// only be set this way)
     MIRJob& set(const std::string& name, const std::string& value) override;
     MIRJob& set(const std::string& name, const char* value) override;
     MIRJob& set(const std::string& name, float value) override;
     MIRJob& set(const std::string& name, double value) override;
     MIRJob& set(const std::string& name, int value) override;
     MIRJob& set(const std::string& name, long value) override;
-    MIRJob& set(const std::string& name, long long value);
+    MIRJob& set(const std::string& name, long long value) override;
     MIRJob& set(const std::string& name, bool value) override;
     MIRJob& set(const std::string& name, size_t value) override;
 
+    MIRJob& set(const std::string& name, const std::vector<bool>& value) override;
     MIRJob& set(const std::string& name, const std::vector<int>& value) override;
     MIRJob& set(const std::string& name, const std::vector<long>& value) override;
-    MIRJob& set(const std::string& name, const std::vector<long long>& value);
+    MIRJob& set(const std::string& name, const std::vector<long long>& value) override;
     MIRJob& set(const std::string& name, const std::vector<size_t>& value) override;
     MIRJob& set(const std::string& name, const std::vector<float>& value) override;
     MIRJob& set(const std::string& name, const std::vector<double>& value) override;
@@ -119,9 +122,14 @@ protected:
 
 private:
     // -- Members
-    // None
+
+    /// Options set by the interpolation spec
+    std::set<std::string> interpolationOptions_;
 
     // -- Methods
+
+    MIRJob& setInterpolation(const std::string&);
+    void checkNotInterpolationOption(const std::string&) const;
 
     template <class T>
     MIRJob& _setScalar(const std::string& name, const T& value);

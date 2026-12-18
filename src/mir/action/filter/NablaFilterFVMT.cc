@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/NablaFilterFVMT.h"
@@ -15,13 +7,15 @@
 #include <limits>
 #include <memory>
 #include <ostream>
+#include <string>
+#include <variant>
 
-#include "eckit/types/FloatCompare.h"
+#include "eckit/geo/Grid.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/caching/InMemoryMeshCache.h"
 #include "mir/data/MIRField.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Exceptions.h"
@@ -124,6 +118,7 @@ private:
 struct ScalarGradient final : NablaOperation {
     using NablaOperation::NablaOperation;
     static const char* name() { return "ScalarGradient"; }
+    static const char* type() { return "scalar-gradient"; }
     void operator()(data::MIRField& field) const override {
         auto a = readField(field, 1);
         auto b = createField(2);
@@ -140,6 +135,7 @@ struct ScalarGradient final : NablaOperation {
 struct ScalarLaplacian final : NablaOperation {
     using NablaOperation::NablaOperation;
     static const char* name() { return "ScalarLaplacian"; }
+    static const char* type() { return "scalar-laplacian"; }
     void operator()(data::MIRField& field) const override {
         auto a = readField(field, 1);
         auto b = createField(1);
@@ -153,6 +149,7 @@ struct ScalarLaplacian final : NablaOperation {
 struct UVGradient final : NablaOperation {
     using NablaOperation::NablaOperation;
     static const char* name() { return "UVGradient"; }
+    static const char* type() { return "uv-gradient"; }
     void operator()(data::MIRField& field) const override {
         auto a = readField(field, 2);
         auto b = createField(4);
@@ -171,6 +168,7 @@ struct UVGradient final : NablaOperation {
 struct UVDivergence final : NablaOperation {
     using NablaOperation::NablaOperation;
     static const char* name() { return "UVDivergence"; }
+    static const char* type() { return "uv-divergence"; }
     void operator()(data::MIRField& field) const override {
         auto a = readField(field, 2);
         auto b = createField(1);
@@ -184,6 +182,7 @@ struct UVDivergence final : NablaOperation {
 struct UVVorticity final : NablaOperation {
     using NablaOperation::NablaOperation;
     static const char* name() { return "UVVorticity"; }
+    static const char* type() { return "uv-vorticity"; }
     void operator()(data::MIRField& field) const override {
         auto a = readField(field, 2);
         auto b = createField(1);
@@ -195,9 +194,18 @@ struct UVVorticity final : NablaOperation {
 
 
 template <typename T>
+void NablaFilterFVMT<T>::json(eckit::JSON& j) const {
+    if (polesMissingValues_) {
+        j << "nabla-poles-missing-values" << polesMissingValues_;
+    }
+}
+
+
+template <typename T>
 bool NablaFilterFVMT<T>::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const NablaFilterFVMT<T>*>(&other);
-    return (o != nullptr) && meshGeneratorParams_.sameAs(o->meshGeneratorParams_);
+    return (o != nullptr) && polesMissingValues_ == o->polesMissingValues_ &&
+           meshGeneratorParams_.sameAs(o->meshGeneratorParams_);
 }
 
 
@@ -217,8 +225,7 @@ void NablaFilterFVMT<T>::execute(context::Context& ctx) const {
     params.set("force_include_north_pole", false);
     params.set("force_include_south_pole", false);
 
-    auto grid = field.representation()->atlasGrid();
-    auto mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), grid, params);
+    auto mesh = caching::InMemoryMeshCache::atlasMesh(ctx.statistics(), *field.representation(), params);
 
     // Perform operation
     T operation(mesh);
@@ -232,11 +239,10 @@ void NablaFilterFVMT<T>::execute(context::Context& ctx) const {
             auto& values = field.direct(i);
             ASSERT(values.size() == N);
 
-            for (const std::unique_ptr<repres::Iterator> it(field.representation()->iterator()); it->next();) {
-                auto lat = it->pointUnrotated().lat().value();
-                if (eckit::types::is_approximately_equal(lat, Latitude::NORTH_POLE.value()) ||
-                    eckit::types::is_approximately_equal(lat, Latitude::SOUTH_POLE.value())) {
-                    values.at(it->index()) = missingValue;
+            const auto& points = field.representation()->canonicalGridUnrotated();
+            for (auto it = points.cbegin(); it; ++it) {
+                if (std::get<PointLonLat>(*it).pole()) {
+                    values.at(it.index()) = missingValue;
                 }
             }
         }

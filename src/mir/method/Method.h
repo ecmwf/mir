@@ -1,18 +1,11 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <iosfwd>
+#include <memory>
 #include <string>
 
 
@@ -52,10 +45,14 @@ public:
     void operator=(const Method&) = delete;
     void operator=(Method&&)      = delete;
 
-    virtual const char* type() const         = 0;
-    virtual void hash(eckit::MD5&) const     = 0;
+    virtual const char* type() const     = 0;
+    virtual void hash(eckit::MD5&) const = 0;
+
+    /// The same method, so that plans share its results (see ActionGraph); a data-dependent method (solving by
+    /// statistics, see solver::Statistics) is never the same, not even as itself, and compares by spec (operator==)
     virtual bool sameAs(const Method&) const = 0;
-    virtual int version() const              = 0;
+
+    virtual int version() const = 0;
 
     virtual void execute(context::Context&, const repres::Representation& in,
                          const repres::Representation& out) const = 0;
@@ -66,6 +63,7 @@ public:
     virtual bool hasCropping() const                     = 0;
     virtual const util::BoundingBox& getCropping() const = 0;
 
+    /// Spec (see MethodFactory::make_from_string), as a known method name if built from it alone
     void json(eckit::JSON&, bool lookupKnownMethods) const;
 
     std::string json_str(bool lookupKnownMethods = true) const;
@@ -77,7 +75,16 @@ protected:
     virtual void json(eckit::JSON&) const   = 0;
 
 private:
+    /// Parametrisation, if built from a spec (see MethodFactory::make_from_string)
+    std::unique_ptr<const param::MIRParametrisation> spec_;
+
     bool getKnownName(std::string&) const;
+
+    friend class MethodFactory;
+
+    /// The same spec (sameAs is for optimising plans, false for data-dependent methods)
+    friend bool operator==(const Method& a, const Method& b) { return a.json_str(false) == b.json_str(false); }
+    friend bool operator!=(const Method& a, const Method& b) { return !(a == b); }
 
     friend std::ostream& operator<<(std::ostream& s, const Method& m) {
         m.print(s);
@@ -109,6 +116,7 @@ public:
     static void list(std::ostream&);
     static Method* build(const std::string&, const param::MIRParametrisation&);
 
+    /// Method from a spec: a name, or {type: name, a_b: value, ...} (as Method::json_str), owning its parametrisation
     [[nodiscard]] static Method* make_from_string(const std::string&);
 };
 

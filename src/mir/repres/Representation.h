@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -20,6 +12,7 @@
 #include "eckit/memory/Counted.h"
 
 #include "mir/util/IndexMapping.h"
+#include "mir/util/Mutex.h"
 #include "mir/util/Types.h"
 
 
@@ -46,9 +39,6 @@ namespace param {
 class MIRParametrisation;
 }
 
-namespace repres {
-class Iterator;
-}
 
 namespace util {
 class BoundingBox;
@@ -100,12 +90,21 @@ public:
 
     void fillJob(api::MIRJob&) const;
 
-    virtual const eckit::spec::Spec& spec() const;
+    /// The grid (eckit::geo), by default built from fillSpec
+    /// @note fillSpec (of this or a derived class) must not use grid() or spec(), as the build would re-enter itself
+    virtual const eckit::geo::Grid& grid() const;
+
+    /// The grid of the values as held, in the default order if reordered to it (see reorderToCanonical)
+    const eckit::geo::Grid& canonicalGrid() const;
+
+    /// The canonical grid in its own frame, the points as before a rotation (if any)
+    const eckit::geo::Grid& canonicalGridUnrotated() const;
+
+    const Spec& spec() const;
 
     virtual const std::string& uniqueName() const;
     virtual bool sameAs(const Representation&) const;
 
-    virtual Iterator* iterator() const;
     virtual void validate(const MIRValuesVector&) const;
 
     virtual void fillGrib(grib_info&) const;
@@ -132,6 +131,7 @@ public:
 
     // Domain operations
     virtual util::Domain domain() const;
+    virtual util::Domain geographicDomain() const;
     virtual const std::string& order() const;
     virtual const util::BoundingBox& boundingBox() const;
     virtual bool isGlobal() const;
@@ -143,7 +143,8 @@ public:
 
     virtual void comparison(std::string&) const;
 
-    virtual void reorder(MIRValuesVector&) const;
+    virtual void reorderToCanonical(MIRValuesVector&) const;
+    virtual void reorderFromCanonical(MIRValuesVector&) const;
 
     virtual std::vector<util::GridBox> gridBoxes() const;
 
@@ -172,6 +173,9 @@ protected:
     virtual void print(std::ostream&) const = 0;
     virtual void makeName(std::ostream&) const;
 
+    /// If the values are held in the default order (eckit::geo::order::Scan::order_default), whatever the grid's
+    virtual bool valuesInDefaultOrder() const;
+
     // -- Overridden methods
     // None
 
@@ -186,6 +190,11 @@ private:
     // -- Members
 
     mutable std::unique_ptr<const eckit::geo::Grid> grid_;
+    mutable std::unique_ptr<const eckit::geo::Grid> canonicalGridOwned_;
+    mutable std::unique_ptr<const eckit::geo::Grid> canonicalGridUnrotatedOwned_;
+    mutable const eckit::geo::Grid* canonicalGrid_          = nullptr;
+    mutable const eckit::geo::Grid* canonicalGridUnrotated_ = nullptr;
+    mutable util::recursive_mutex gridMutex_;
 
     // -- Methods
     // None

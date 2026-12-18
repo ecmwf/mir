@@ -1,20 +1,11 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include "mir/repres/Gridded.h"
 #include "mir/util/Increments.h"
-#include "mir/util/ScanningMode.h"
 
 
 namespace mir::repres::latlon {
@@ -28,8 +19,8 @@ public:
     // -- Constructors
 
     explicit LatLon(const param::MIRParametrisation&);
-    LatLon(const util::Increments&, const util::BoundingBox& = {}, const PointLatLon& reference = {0, 0},
-           const std::string& = util::ScanningMode::default_scanning_mode());
+    LatLon(const util::Increments&, const util::BoundingBox& = {}, const PointLonLat& reference = {0, 0},
+           const std::string& order = {});
 
     // -- Destructor
 
@@ -48,10 +39,10 @@ public:
     size_t Nj() const { return nj_; }
 
     static void globaliseBoundingBox(util::BoundingBox&, const util::Increments&,
-                                     const PointLatLon& reference = {0, 0});
+                                     const PointLonLat& reference = {0, 0});
 
     static void correctBoundingBox(util::BoundingBox&, size_t& ni, size_t& nj, const util::Increments&,
-                                   const PointLatLon& reference = {0, 0});
+                                   const PointLonLat& reference = {0, 0});
 
     // -- Overridden methods
     // None
@@ -63,13 +54,20 @@ public:
     // None
 
 protected:
+    // -- Class members
+
+    /// Of bounds of GRIB keys (legacy input, e.g. encoded to the microdegree truncated inwards, MIR-351), a value
+    /// within it of a grid point is of the point; gridSpec input bounds are recovered by ecCodes (to remove with legacy
+    /// input)
+    static constexpr double PRECISION = 2e-6;
+
     // -- Members
 
     const util::Increments increments_;
-    const PointLatLon reference_;
+    const PointLonLat reference_;
     size_t ni_;
     size_t nj_;
-    util::ScanningMode scan_;
+    std::string order_;
 
     // -- Methods
     // None
@@ -97,31 +95,7 @@ protected:
 
     // -- Class members
 
-    class LatLonIterator {
-        size_t ni_;
-        size_t nj_;
-        eckit::Fraction north_;
-        eckit::Fraction west_;
-        eckit::Fraction we_;
-        eckit::Fraction ns_;
-        size_t i_;
-        size_t j_;
-        Latitude latValue_;
-        Longitude lonValue_;
-        eckit::Fraction lat_;
-        eckit::Fraction lon_;
-
-    protected:
-        size_t count_;
-        bool first_;
-
-        ~LatLonIterator();
-        void print(std::ostream&) const;
-        bool next(Latitude&, Longitude&);
-
-    public:
-        LatLonIterator(size_t ni, size_t nj, Latitude north, Longitude west, const util::Increments& increments);
-    };
+    // None
 
     // -- Class methods
     // None
@@ -139,9 +113,9 @@ private:
 
     size_t frame(MIRValuesVector& values, size_t size, double missingValue) const override;
 
-    const std::string& order() const override { return scan_.order(); }
+    const std::string& order() const override { return order_; }
+    bool valuesInDefaultOrder() const override { return true; }
 
-    void reorder(MIRValuesVector& values) const override;
 
     void validate(const MIRValuesVector&) const override;
 

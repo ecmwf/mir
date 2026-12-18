@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/key/intgrid/Intgrid.h"
@@ -56,8 +48,7 @@ IntgridFactory::~IntgridFactory() {
 }
 
 
-Intgrid* IntgridFactory::build(const std::string& name, const param::MIRParametrisation& parametrisation,
-                               long targetGaussianN) {
+Intgrid* IntgridFactory::build(const std::string& name, const param::MIRParametrisation& parametrisation) {
     util::call_once(once, init);
     util::lock_guard<util::recursive_mutex> lock(*local_mutex);
 
@@ -66,15 +57,12 @@ Intgrid* IntgridFactory::build(const std::string& name, const param::MIRParametr
 
     auto j = m->find(name);
     if (j != m->end()) {
-        return j->second->make(parametrisation, targetGaussianN);
+        return j->second->make(parametrisation);
     }
 
-    // Look for NamedGrid pattern matching
-    std::string intgrid;
-    if (grid::Grid::get("intgrid", intgrid, parametrisation)) {
-        if (grid::Grid::lookup(intgrid).type() == "namedgrid") {
-            return new intgrid::NamedGrid(intgrid, parametrisation);
-        }
+    if (auto grid = grid::Grid::canonical(name, parametrisation);
+        !grid.empty() && grid::Grid::lookup(grid).type() == "namedgrid") {
+        return new intgrid::NamedGrid(grid, parametrisation);
     }
 
     list(Log::error() << "IntgridFactory: unknown '" << name << "', choices are: ");

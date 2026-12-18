@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/WeightMatrix.h"
@@ -86,6 +78,16 @@ void WeightMatrix::cleanup(const double& pruneEpsilon) {
                 double a = *it;
                 if (a != 0.) {
                     *it = a + d;
+                }
+            }
+        }
+
+        // a single weight near 1 is exactly 1, so it doesn't depend on rounding (compilers and their options); if other
+        // weights are left they contribute (they can be negative), so a weight near 1 isn't changed
+        if (non_zero == 1) {
+            for (iterator it = begin(i); it != end(i); ++it) {
+                if (*it != 0. && std::abs(*it - 1.) < pruneEpsilon) {
+                    *it = 1.;
                 }
             }
         }

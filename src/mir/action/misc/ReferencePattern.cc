@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/misc/ReferencePattern.h"
@@ -15,11 +7,14 @@
 #include <cmath>
 #include <memory>
 #include <ostream>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Angles.h"
 #include "mir/util/Exceptions.h"
@@ -30,6 +25,17 @@ namespace mir::action {
 
 bool ReferencePattern::sameAs(const Action& /*unused*/) const {
     return false;
+}
+
+
+void ReferencePattern::json(eckit::JSON& j) const {
+    // as used by execute
+    if (bool normalize = false; parametrisation().get("0-1", normalize)) {
+        j << "0-1" << normalize;
+    }
+    if (std::vector<double> frequencies; parametrisation().get("frequencies", frequencies)) {
+        j << "frequencies" << frequencies;
+    }
 }
 
 
@@ -89,12 +95,13 @@ void ReferencePattern::execute(context::Context& ctx) const {
         double f1 = frequencies[0] / 2.0;
         double f2 = frequencies[1];
 
-        for (const std::unique_ptr<repres::Iterator> it(representation->iterator()); it->next();) {
-            auto& v = values[it->index()];
+        const auto& points = representation->canonicalGridUnrotated();
+        for (auto it = points.cbegin(); it; ++it) {
+            auto& v = values[it.index()];
             if (!hasMissing || v != missingValue) {
-                const auto& p = it->pointUnrotated();
-                v             = range * std::sin(f1 * util::degree_to_radian(p.lon().value())) *
-                        std::cos(f2 * util::degree_to_radian(p.lat().value())) * 0.5 +
+                const auto p = std::get<PointLonLat>(*it);
+                v            = range * std::sin(f1 * util::degree_to_radian(p.lon())) *
+                        std::cos(f2 * util::degree_to_radian(p.lat())) * 0.5 +
                     median;
             }
         }

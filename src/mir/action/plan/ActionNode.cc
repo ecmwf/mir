@@ -1,21 +1,20 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/plan/ActionNode.h"
 
 #include <ostream>
 
+#include "eckit/log/JSON.h"
+#include "eckit/spec/Spec.h"
+
+#include "mir/action/context/Context.h"
 #include "mir/action/plan/Action.h"
 #include "mir/action/plan/Executor.h"
+#include "mir/data/MIRField.h"
+#include "mir/repres/Representation.h"
+#include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 
 
@@ -38,6 +37,9 @@ void ActionNode::execute(context::Context& ctx, const Executor& executor) const 
     bool ok = false;
     try {
         action_.perform(ctx);
+        if (recordGrid_) {
+            representation_ = std::make_unique<repres::RepresentationHandle>(ctx.field().representation());
+        }
         ok = true;
     }
     catch (std::exception& e) {
@@ -70,6 +72,35 @@ void ActionNode::dump(std::ostream& out, size_t depth) const {
     }
     out << action_ << std::endl;
     graph_.dump(out, depth + 1);
+}
+
+
+void ActionNode::json(eckit::JSON& j) const {
+    j.startList();
+    action_.json(j, true);
+    graph_.json(j);
+    j.endList();
+}
+
+
+void ActionNode::recordGrids() {
+    recordGrid_ = true;
+    graph_.recordGrids();
+}
+
+
+void ActionNode::json_grids(eckit::JSON& j) const {
+    // a node that didn't run (it or a node before it failed, a failure the watcher let the job continue past) has no
+    // grid: null, keeping the plan's shape
+    j.startList();
+    if (representation_) {
+        (*representation_)->spec().json(j);
+    }
+    else {
+        j.null();
+    }
+    graph_.json_grids(j);
+    j.endList();
 }
 
 

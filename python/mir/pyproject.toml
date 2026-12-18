@@ -1,11 +1,5 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
 
 
 [build-system]
@@ -36,7 +30,12 @@ classifiers = [
 dynamic = ["version", "dependencies"]
 
 
+[project.optional-dependencies]
+grib = ["eccodes"]
+netcdf = ["netCDF4"]
+
 [project.scripts]
+mir-gridspec-from-file    = "mir.tools.gridspec_from_file:main"
 mir-weight-matrix-convert = "mir.tools.weight_matrix_convert:main"
 mir-weight-matrix-create  = "mir.tools.weight_matrix_create:main"
 

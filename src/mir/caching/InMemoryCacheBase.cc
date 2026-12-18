@@ -1,18 +1,14 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/caching/InMemoryCacheBase.h"
 
+#include <map>
+#include <set>
+
 #include "eckit/config/Resource.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
@@ -61,6 +57,52 @@ InMemoryCacheUsage InMemoryCacheBase::totalFootprint() {
 
     return result;
 }
+
+void InMemoryCacheBase::json(eckit::JSON& j) {
+    util::call_once(once, init);
+    util::lock_guard<util::recursive_mutex> lock(*local_mutex);
+
+    struct usage_t {
+        InMemoryCacheUsage footprint;
+        InMemoryCacheUsage capacity;
+    };
+
+    std::map<std::string, usage_t> caches;
+    for (const auto& c : *m) {
+        auto& cache = caches[c->name()];
+        cache.footprint += c->footprint();
+        cache.capacity += c->capacity();
+    }
+
+    auto usage = [&j](const InMemoryCacheUsage& u) {
+        j.startObject();
+        j << "process" << u.memory() << "shared" << u.shared();
+        j.endObject();
+    };
+
+    j.startObject();
+    for (const auto& cache : caches) {
+        j << cache.first;
+        j.startObject();
+        j << "footprint";
+        usage(cache.second.footprint);
+        j << "capacity";
+        usage(cache.second.capacity);
+        j.endObject();
+    }
+    j.endObject();
+}
+
+
+void InMemoryCacheBase::purgeAll() {
+    util::call_once(once, init);
+    util::lock_guard<util::recursive_mutex> lock(*local_mutex);
+
+    for (const auto& c : *m) {
+        c->purge(c->footprint(), false);
+    }
+}
+
 
 void InMemoryCacheBase::checkTotalFootprint() {
     util::call_once(once, init);

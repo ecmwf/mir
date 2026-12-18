@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -99,14 +91,14 @@ private:
 
 class IntgridFactory {
     std::string name_;
-    virtual Intgrid* make(const param::MIRParametrisation&, long targetGaussianN) = 0;
+    virtual Intgrid* make(const param::MIRParametrisation&) = 0;
 
 protected:
     IntgridFactory(const std::string&);
     virtual ~IntgridFactory();
 
 public:
-    static Intgrid* build(const std::string&, const param::MIRParametrisation&, long targetGaussianN);
+    static Intgrid* build(const std::string&, const param::MIRParametrisation&);
     static void list(std::ostream&);
 
     IntgridFactory(const IntgridFactory&)            = delete;
@@ -118,9 +110,7 @@ public:
 
 template <class T>
 class IntgridBuilder : public IntgridFactory {
-    Intgrid* make(const param::MIRParametrisation& parametrisation, long targetGaussianN) override {
-        return new T(parametrisation, targetGaussianN);
-    }
+    Intgrid* make(const param::MIRParametrisation& parametrisation) override { return new T(parametrisation); }
 
 public:
     IntgridBuilder(const std::string& name) : IntgridFactory(name) {}

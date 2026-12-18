@@ -1,13 +1,3 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
-
-
 cimport eckit_defs as eckit
 cimport mir_defs as mir
 cimport numpy as cnp
@@ -15,6 +5,7 @@ from cython.operator cimport dereference
 from libc.stdlib cimport free
 from libc.stdlib cimport malloc
 from libc.string cimport strdup
+from libcpp cimport bool as cbool
 from libcpp.string cimport string
 from libcpp.vector cimport vector
 
@@ -59,8 +50,27 @@ def home() -> str:
     return mir.LibMir.homeDir()
 
 
-def cache() -> str:
-    return mir.LibMir.cacheDir()
+def cache():
+    """Caching state, as of now (sizes in bytes): memory, in-process by cache
+    (footprint, capacity); disk, its control (caching, throw on miss, paths) and cache
+    files size by directory; shown as indented text (sizes in binary units), as
+    eckit.geo.cache"""
+    import json
+
+    from eckit.geo import CacheInfo
+
+    return CacheInfo(json.loads(mir.LibMir.cacheInfo()))
+
+
+def cache_purge() -> None:
+    """Release the in-process caches not in use; cache files are kept"""
+    mir.LibMir.purgeCache()
+
+
+def cache_rmdir() -> None:
+    """Remove the cache files (the mir directory of the first writable cache path), if
+    any"""
+    mir.LibMir.removeCacheDir()
 
 
 def version() -> str:
@@ -72,16 +82,14 @@ def git_sha1() -> str:
 
 
 def grid_box_areas(grid):
-    cdef string gridspec
+    cdef string spec
     cdef vector[double] areas
     cdef Py_ssize_t size
     import numpy as np
+    from mir._spec import grid_spec_str
 
-    if not hasattr(grid, "spec_str"):
-        raise TypeError("grid_box_areas: expected an object with spec_str")
-
-    gridspec = str(grid.spec_str).encode()
-    areas = mir.grid_box_areas(gridspec)
+    spec = grid_spec_str(grid).encode()
+    areas = mir.grid_box_areas(spec)
     size = areas.size()
     return np.array(<cnp.float64_t[:size]>areas.data(), dtype=np.float64)
 
@@ -111,7 +119,12 @@ cdef class GribFileOutput(MIROutput):
 
 
 cdef class GribMemoryInput(MIRInput):
+    # the buffer read from, kept alive:
+    # mir::input::GribMemoryInput holds a pointer into it
+    cdef object _data
+
     def __cinit__(self, const unsigned char[::1] data):
+        self._data = data
         self._input = new mir.GribMemoryInput(&data[0], data.nbytes)
 
     def __dealloc__(self):
@@ -119,16 +132,10 @@ cdef class GribMemoryInput(MIRInput):
 
 
 cdef class GridSpecInput(MIRInput):
-    def __cinit__(self, string gridspec):
-        self._input = new mir.GridSpecInput(gridspec)
+    def __cinit__(self, grid):
+        from mir._spec import grid_spec_str
 
-    def __dealloc__(self):
-        del self._input
-
-
-cdef class GriddefInput(MIRInput):
-    def __cinit__(self, string path):
-        self._input = new mir.GriddefInput(eckit.PathName(path))
+        self._input = new mir.GridSpecInput(grid_spec_str(grid).encode())
 
     def __dealloc__(self):
         del self._input
@@ -143,7 +150,12 @@ cdef class EmptyOutput(MIROutput):
 
 
 cdef class GribMemoryOutput(MIROutput):
+    # the buffer written to, kept alive (and not resized):
+    # mir::output::GribMemoryOutput holds a pointer into it
+    cdef object _buf
+
     def __cinit__(self, unsigned char[::1] buf):
+        self._buf = buf
         self._output = new mir.GribMemoryOutput(&buf[0], buf.nbytes)
 
     def __dealloc__(self):
@@ -170,12 +182,27 @@ cdef class PyGribOutput(MIROutput):
 
 
 cdef class ArrayInput(MIRInput):
-    def __cinit__(self, values, gridspec):
-        if isinstance(gridspec, dict):
-            from yaml import dump
-            gridspec = dump(gridspec, default_flow_style=True)
+    cdef readonly object grid
+    cdef readonly object param
 
-        self._input = new mir.ArrayInput(values, gridspec)
+    def __cinit__(self, values, grid, param=None):
+        from mir._spec import grid_spec_str
+
+        self.grid = grid
+        self.param = param
+        self._input = new mir.ArrayInput(values, grid_spec_str(grid))
+
+    @classmethod
+    def from_netcdf_file(cls, path, skip_name_list=None, dtype=None):
+        """ArrayInput of each netCDF 2D field (requires netCDF4)"""
+        import numpy as np
+        from mir.netcdf import SKIP_NAME_LIST
+        from mir.netcdf import fields
+
+        skip = SKIP_NAME_LIST if skip_name_list is None else skip_name_list
+        dtype = np.float64 if dtype is None else dtype
+        for f in fields(path, skip):
+            yield cls(f.values(dtype), f.grid, param=f.param)
 
     def __dealloc__(self):
         del self._input
@@ -215,6 +242,9 @@ cdef class ArrayOutput(MIROutput):
         cdef tuple shape = tuple(shape_vec)
 
         assert dtype in (None, np.float32, np.float64)
+        if size == 0:
+            return np.empty(0, dtype=dtype)
+
         arr = np.array(<cnp.float64_t[:size]>data_ptr, dtype=dtype)  # copy
 
         cdef double miss = (<mir.ArrayOutput*> self._output).missingValue()
@@ -247,6 +277,27 @@ cdef class Job:
         assert isinstance(key, str)
         key_str = key.replace("_", "-")
 
+        from eckit.geo import Grid
+        from mir._mir_interpolation import Interpolation
+
+        # interpolation types (and options), otherwise as given (other mir methods)
+        if key_str == "interpolation" and not isinstance(value, Interpolation):
+            try:
+                value = Interpolation(value)
+            except (TypeError, ValueError):
+                pass
+
+        # objects, as their spec (a name, or a mapping as YAML)
+        if isinstance(value, Grid):
+            return self.set(key, value.spec)
+
+        if isinstance(value, Interpolation):
+            from mir._spec import to_yaml
+            spec = value.spec
+            value_str = (to_yaml(spec) if isinstance(spec, dict) else spec).encode()
+            self.j.set(key_str, value_str)
+            return self
+
         if (
             isinstance(value, dict)
             and key_str == "grid"
@@ -255,9 +306,9 @@ cdef class Job:
             # flatten a nested grid key
             self.set(key, value["grid"])
         elif isinstance(value, dict) and key_str in ("grid", "interpolation"):
-            # spec-like values encoded as YAML strings
-            from yaml import dump
-            value_str = dump(value, default_flow_style=True).strip().encode()
+            # specs, as YAML
+            from mir._spec import to_yaml
+            value_str = to_yaml(value).encode()
             self.j.set(key_str, value_str)
         elif isinstance(value, dict):
             for k, v in value.items():
@@ -268,6 +319,8 @@ cdef class Job:
         elif isinstance(value, str):
             value_str = value.encode()
             self.j.set(key_str, value_str)
+        elif isinstance(value, bool):
+            self.j.set(key_str, <cbool>value)
         elif isinstance(value, int):
             self.j.set(key_str, <int>value)
         elif isinstance(value, float):
@@ -278,14 +331,7 @@ cdef class Job:
         return self
 
     def execute(self, input, output):
-        cdef MIRInput in_
         cdef MIROutput out
-
-        if isinstance(input, MIRInput):
-            in_ = input
-        else:
-            assert hasattr(input, "read")
-            in_ = PyGribInput(input)
 
         if isinstance(output, MIROutput):
             out = output
@@ -293,11 +339,42 @@ cdef class Job:
             assert hasattr(output, "write")
             out = PyGribOutput(output)
 
-        if not isinstance(in_, GribMemoryInput):
-            while in_._input.next():
-                self.j.execute(dereference(in_._input), dereference(out._output))
+        self._each(input, "execute", out)
+
+    def action_plan_json(self, input) -> list:
+        """Actions (specs) for each input message, as JSON lists (consuming the input,
+        as execute)"""
+        return self._each(input, "action_plan_json")
+
+    def grid_plan_json(self, input) -> list:
+        """Grids (specs) of each input message and after each action, as JSON lists
+        (executing to no output, and consuming the input, as execute)"""
+        return self._each(input, "grid_plan_json")
+
+    cdef list _each(self, input, str what, MIROutput out=None):
+        """For the input once (single input), or for each message (consuming it)"""
+        cdef MIRInput in_
+
+        if isinstance(input, MIRInput):
+            in_ = input
         else:
-            self.j.execute(dereference(in_._input), dereference(out._output))
+            assert hasattr(input, "read")
+            in_ = PyGribInput(input)
+
+        if isinstance(in_, (ArrayInput, GribMemoryInput, GridSpecInput)):
+            return [self._one(in_, what, out)]
+
+        results = []
+        while in_._input.next():
+            results.append(self._one(in_, what, out))
+        return results
+
+    cdef object _one(self, MIRInput in_, str what, MIROutput out):
+        if what == "action_plan_json":
+            return self.j.action_plan_json(dereference(in_._input))
+        if what == "grid_plan_json":
+            return self.j.grid_plan_json(dereference(in_._input))
+        self.j.execute(dereference(in_._input), dereference(out._output))
 
     # def execute(self, input, output):
     #     in_ = new mir.GribFileInput(eckit.PathName(input))
@@ -316,55 +393,3 @@ cdef class Job:
         return self.json
 
     __repr__ = __str__
-
-
-cdef class Interpolation:
-    cdef const mir.Method* _method
-
-    def __cinit__(self, spec = None, **kwargs):
-        # convert arguments to spec: dict without None/blank string values
-        if kwargs:
-            assert not spec
-            spec = kwargs
-
-        if spec is None:
-            spec = dict()
-        elif isinstance(spec, str):
-            spec = dict(interpolation=spec) if spec.strip() else dict()
-        elif not isinstance(spec, dict):
-            raise TypeError(f"Interpolation: unsupported spec type: {type(spec)}")
-
-        spec = {k.replace("_", "-"): v
-                for k, v in spec.items()
-                if v is not None and not (isinstance(v, str) and not v.strip())}
-
-        try:
-            from yaml import dump
-
-            s = dump(spec, default_flow_style=True).strip() if spec else ""
-            self._method = mir.MethodFactory.make_from_string(s)
-
-        except RuntimeError as e:
-            # opportunity to do something interesting
-            raise
-
-    def __eq__(self, other) -> bool:
-        if not isinstance(other, Interpolation):
-            return NotImplemented
-        return self.json == other.json
-
-    @property
-    def spec(self) -> dict:
-        from yaml import safe_load
-        return safe_load(self.json)
-
-    @property
-    def type(self) -> str:
-        return self._method.type()
-
-    @property
-    def json(self) -> str:
-        return self._method.json_str()
-
-    def __dealloc__(self):
-        del self._method

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -65,19 +57,23 @@ public:
     // None
 
     // -- Class methods
-    // None
+
+    /// Write the atlas/trans options as spec (keys prefixed by atlas-trans-)
+    static void json_options(eckit::JSON&, const atlas_config_t&);
 
 protected:
     // -- Members
     // None
 
     // -- Methods
-    // None
+
+    void crop(const util::BoundingBox& bbox) { cropping_.boundingBox(bbox); }
 
     // -- Overridden methods
 
     void print(std::ostream&) const override  = 0;
     bool sameAs(const Action&) const override = 0;
+    void json(eckit::JSON&) const override;
 
     // -- Class members
     // None

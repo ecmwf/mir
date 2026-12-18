@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -15,10 +7,11 @@
 #include <iosfwd>
 #include <string>
 
-#include "mir/param/SimpleParametrisation.h"
-
 
 namespace mir {
+namespace param {
+class MIRParametrisation;
+}
 namespace repres {
 class Representation;
 }
@@ -56,14 +49,14 @@ public:
 
     virtual const repres::Representation* representation() const;
     virtual const repres::Representation* representation(const util::Rotation&) const;
-    virtual const repres::Representation* representation(const param::MIRParametrisation&) const;
 
-    virtual void parametrisation(const std::string& grid, param::SimpleParametrisation&) const;
     virtual size_t gaussianNumber() const;
     virtual std::string gridname() const;
+    virtual bool isGaussian() const;  // non-rotated Gaussian grid
 
     static size_t default_gaussian_number() { return 64; }
-    static bool get(const std::string& key, std::string& value, const param::MIRParametrisation&);
+    static std::string canonical(const std::string& name, const param::MIRParametrisation&);        // empty if unknown
+    static bool get(const std::string& key, std::string& value, const param::MIRParametrisation&);  // throws if unknown
     static const Grid& lookup(const std::string& key);
 
     static void list(std::ostream&);
@@ -81,15 +74,6 @@ public:
     // None
 
 protected:
-    // -- Types
-
-    enum grid_t
-    {
-        named_t,
-        typed_t,
-        regular_ll_t
-    };
-
     // -- Constructors
 
     Grid(const std::string& key, const std::string& type);
@@ -138,6 +122,19 @@ private:
         p.print(s);
         return s;
     }
+};
+
+
+// Target grid, as set by the user
+struct Target {
+    explicit Target(const param::MIRParametrisation&);
+
+    std::string type;  // Grid::type(), "reduced-gg", "regular-gg", "octahedral-gg", "reduced-gg-pl-given", "points",
+                       // or empty (not set)
+    std::string grid;  // canonical grid name, if set by 'grid'
+    bool gaussian       = false;
+    bool rotated        = false;
+    long gaussianNumber = 0;  // limited by the spectral input truncation, 0 if not applicable
 };
 
 

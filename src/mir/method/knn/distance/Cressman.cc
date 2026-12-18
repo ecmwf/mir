@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/Cressman.h"
@@ -35,8 +27,7 @@ Cressman::Cressman(const param::MIRParametrisation& param) :
 }
 
 
-void Cressman::operator()(size_t ip, const Point3& point,
-                          const std::vector<search::PointSearch::PointValueType>& neighbours,
+void Cressman::operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,
                           std::vector<WeightMatrix::Triplet>& triplets) const {
     const size_t nbPoints = neighbours.size();
     ASSERT(0 < nbPoints);
@@ -48,34 +39,49 @@ void Cressman::operator()(size_t ip, const Point3& point,
     std::vector<double> weights(nbPoints);
     double sum = 0.;
     for (size_t j = 0; j < nbPoints; ++j) {
-        auto d2    = Point3::distance2(point, neighbours[j].point());
-        weights[j] = d2 < r2_ ? std::pow((d2 - r2_) / (d2 + r2_), power_) : 0.;
+        auto d2    = PointXYZ::distance2(point, neighbours[j].point);
+        weights[j] = d2 < r2_ ? std::pow((r2_ - d2) / (r2_ + d2), power_) : 0.;
         sum += weights[j];
     }
 
+    // no neighbours within the radius: the nearest neighbour (the first), so every output point is interpolated
+    // (before, left missing)
+    if (!eckit::types::is_strictly_greater(sum, 0.)) {
+        triplets.emplace_back(ip, neighbours.front().index, 1.);
+        return;
+    }
+
     // normalise all weights according to the total, and set sparse matrix triplets
-    if (eckit::types::is_strictly_greater(sum, 0.)) {
-        for (size_t j = 0; j < nbPoints; ++j) {
-            size_t jp = neighbours[j].payload();
-            triplets.emplace_back(ip, jp, weights[j] / sum);
-        }
+    for (size_t j = 0; j < nbPoints; ++j) {
+        size_t jp = neighbours[j].index;
+        triplets.emplace_back(ip, jp, weights[j] / sum);
     }
 }
 
 
 bool Cressman::sameAs(const DistanceWeighting& other) const {
     const auto* o = dynamic_cast<const Cressman*>(&other);
-    return (o != nullptr) && eckit::types::is_approximately_equal(r_, o->r_);
+    return (o != nullptr) && eckit::types::is_approximately_equal(r_, o->r_) &&
+           eckit::types::is_approximately_equal(power_, o->power_);
 }
 
 
 void Cressman::json(eckit::JSON& j) const {
     j << type() << "cressman";
+    param::DefaultParametrisation::instance().json(j, "distance", r_);
+
+    if (!eckit::types::is_approximately_equal(power_, 1.)) {
+        j << "cressman-model-extension-power" << power_;
+    }
 }
 
 
 void Cressman::print(std::ostream& out) const {
-    out << "Cressman[radius=" << r_ << "]";
+    out << "Cressman[radius=" << r_;
+    if (!eckit::types::is_approximately_equal(power_, 1.)) {
+        out << ",power=" << power_;
+    }
+    out << "]";
 }
 
 

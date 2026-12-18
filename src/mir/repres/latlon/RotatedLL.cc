@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/latlon/RotatedLL.h"
@@ -17,7 +9,6 @@
 #include "eckit/spec/Custom.h"
 
 #include "mir/api/mir_config.h"
-#include "mir/repres/Iterator.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
@@ -30,33 +21,10 @@ RotatedLL::RotatedLL(const param::MIRParametrisation& parametrisation) :
     LatLon(parametrisation), rotation_(parametrisation) {}
 
 RotatedLL::RotatedLL(const util::Increments& increments, const util::Rotation& rotation, const util::BoundingBox& bbox,
-                     const PointLatLon& reference) :
+                     const PointLonLat& reference) :
     LatLon(increments, bbox, reference), rotation_(rotation) {}
 
 RotatedLL::~RotatedLL() = default;
-
-Iterator* RotatedLL::iterator() const {
-
-    class RotatedLLIterator : protected LatLonIterator, public Iterator {
-        void print(std::ostream& out) const override {
-            out << "RotatedLLIterator[";
-            Iterator::print(out);
-            out << ",";
-            LatLonIterator::print(out);
-            out << "]";
-        }
-        bool next(Latitude& lat, Longitude& lon) override { return LatLonIterator::next(lat, lon); }
-
-        size_t index() const override { return count_; }
-
-    public:
-        RotatedLLIterator(size_t ni, size_t nj, Latitude north, Longitude west, const util::Increments& increments,
-                          const util::Rotation& rotation) :
-            LatLonIterator(ni, nj, north, west, increments), Iterator(rotation) {}
-    };
-
-    return new RotatedLLIterator(ni_, nj_, bbox_.north(), bbox_.west(), increments_, rotation_);
-}
 
 void RotatedLL::print(std::ostream& out) const {
     out << "RotatedLL[";
@@ -70,10 +38,9 @@ atlas::Grid RotatedLL::atlasGrid() const {
     const util::Domain dom = domain();
 
     atlas::StructuredGrid::XSpace xspace(
-        atlas::grid::LinearSpacing(dom.west().value(), dom.east().value(), long(ni_), !dom.isPeriodicWestEast()));
+        atlas::grid::LinearSpacing(dom.west(), dom.east(), long(ni_), !dom.isPeriodicWestEast()));
 
-    atlas::StructuredGrid::YSpace yspace(
-        atlas::grid::LinearSpacing(bbox_.north().value(), bbox_.south().value(), long(nj_)));
+    atlas::StructuredGrid::YSpace yspace(atlas::grid::LinearSpacing(bbox_.north(), bbox_.south(), long(nj_)));
 
     atlas::StructuredGrid grid(xspace, yspace, {}, dom);
     return rotate_atlas_grid(rotation_.rotation(), grid);
@@ -82,8 +49,8 @@ atlas::Grid RotatedLL::atlasGrid() const {
 void RotatedLL::fillGrib(grib_info& info) const {
     LatLon::fillGrib(info);
 
-    info.grid.grid_type = CODES_UTIL_GRID_SPEC_ROTATED_LL;
-    rotation_.fillGrib(info);
+    info.grid.grid_type = CODES_UTIL_GRID_SPEC_REGULAR_LL;
+    rotation_.fillGrib(info, CODES_UTIL_GRID_SPEC_ROTATED_LL);
 }
 
 void RotatedLL::fillSpec(CustomSpec& spec) const {
@@ -103,6 +70,11 @@ bool RotatedLL::sameAs(const Representation& other) const {
 
 const RotatedLL* RotatedLL::croppedRepresentation(const util::BoundingBox& bbox) const {
     return new RotatedLL(increments_, rotation_, bbox, reference_);
+}
+
+
+util::Domain RotatedLL::geographicDomain() const {
+    return rotation_.domain(domain());
 }
 
 

@@ -1,19 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <map>
 #include <numeric>
 #include <string>
 
+#include "eckit/geo/eckit_geo_config.h"
 #include "eckit/log/JSON.h"
 #include "eckit/option/CmdArgs.h"
 #include "eckit/option/SimpleOption.h"
@@ -91,10 +84,8 @@ struct MIRVersion : MIRTool {
 
             out << "features";
             out.startObject();
-            out << "HAVE_NETCDF" << MIR_HAVE_NETCDF;
             out << "HAVE_OMP" << MIR_HAVE_OMP;
-            out << "HAVE_PNG" << MIR_HAVE_PNG;
-            out << "HAVE_PROJ" << MIR_HAVE_PROJ;
+            out << "HAVE_PROJ" << static_cast<bool>(eckit_HAVE_PROJ);
             out.endObject();
 
             out << "libraries";
@@ -130,10 +121,8 @@ struct MIRVersion : MIRTool {
         out << '\n';
 
         out << "\nFeatures:";
-        out << "\n  HAVE_NETCDF      : " << on_off(MIR_HAVE_NETCDF);
-        out << "\n  HAVE_OMP         : " << on_off(MIR_HAVE_OMP);
-        out << "\n  HAVE_PNG         : " << on_off(MIR_HAVE_PNG);
-        out << "\n  HAVE_PROJ        : " << on_off(MIR_HAVE_PROJ);
+        out << "\n  HAVE_OMP     : " << on_off(MIR_HAVE_OMP);
+        out << "\n  HAVE_PROJ    : " << on_off(eckit_HAVE_PROJ);
         out << '\n';
 
         out << "\nLibraries:";

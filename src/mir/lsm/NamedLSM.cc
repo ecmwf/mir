@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/lsm/NamedLSM.h"
@@ -17,8 +9,8 @@
 #include <map>
 #include <ostream>
 
+#include "eckit/cache/Download.h"
 #include "eckit/filesystem/PathName.h"
-#include "eckit/geo/cache/Download.h"
 #include "eckit/parser/YAMLParser.h"
 #include "eckit/utils/MD5.h"
 #include "eckit/utils/StringTools.h"
@@ -99,10 +91,8 @@ eckit::PathName NamedMaskFactory::resolve_path(const param::MIRParametrisation& 
             Log::warning() << "NamedMaskFactory: caching disabled, cannot resolve '" << path << "'" << std::endl;
         }
         else if (const auto lib = LibMir::instance().name(); eckit::StringTools::beginsWith(path, "~" + lib + "/")) {
-            using eckit::geo::cache::Download;
-
-            static Download download(eckit::PathName{LibMir::cacheDir()} / lib / "masks");
-            return download.to_cached_path(LibMir::homeUrl() + path.substr(lib.length() + 1));
+            static eckit::cache::Download download(eckit::PathName{LibMir::cacheDir()} / lib / "masks");
+            return download.toCachedPath(LibMir::homeUrl() + path.substr(lib.length() + 1));
         }
     }
 

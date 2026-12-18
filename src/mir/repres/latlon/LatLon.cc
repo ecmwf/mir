@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/latlon/LatLon.h"
@@ -16,13 +8,12 @@
 #include <ostream>
 #include <sstream>
 
+#include "eckit/geo/range/Regular.h"
 #include "eckit/log/JSON.h"
 #include "eckit/spec/Custom.h"
 #include "eckit/types/FloatCompare.h"
-#include "eckit/types/Fraction.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/iterator/detail/RegularIterator.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
@@ -38,10 +29,14 @@ namespace mir::repres::latlon {
 LatLon::LatLon(const param::MIRParametrisation& parametrisation) :
     Gridded(parametrisation),
     increments_(parametrisation),
-    reference_(bbox_.south(), bbox_.west()),
+    reference_(bbox_.west(), bbox_.south()),
     ni_(0),
     nj_(0),
-    scan_(parametrisation) {
+    order_([&parametrisation]() {
+        std::string order;  // (empty for the default)
+        parametrisation.get("order", order);
+        return grib_order(order);
+    }()) {
     correctBoundingBox(bbox_, ni_, nj_, increments_, reference_);
     ASSERT(ni_ != 0);
     ASSERT(nj_ != 0);
@@ -66,9 +61,9 @@ LatLon::LatLon(const param::MIRParametrisation& parametrisation) :
 }
 
 
-LatLon::LatLon(const util::Increments& increments, const util::BoundingBox& bbox, const PointLatLon& reference,
-               const std::string& scan) :
-    Gridded(bbox), increments_(increments), reference_(reference), ni_(0), nj_(0), scan_(scan) {
+LatLon::LatLon(const util::Increments& increments, const util::BoundingBox& bbox, const PointLonLat& reference,
+               const std::string& order) :
+    Gridded(bbox), increments_(increments), reference_(reference), ni_(0), nj_(0), order_(grib_order(order)) {
     correctBoundingBox(bbox_, ni_, nj_, increments_, reference_);
     ASSERT(ni_ != 0);
     ASSERT(nj_ != 0);
@@ -76,11 +71,6 @@ LatLon::LatLon(const util::Increments& increments, const util::BoundingBox& bbox
 
 
 LatLon::~LatLon() = default;
-
-
-void LatLon::reorder(MIRValuesVector& values) const {
-    grib_reorder(values, order(), ni_, nj_);
-}
 
 
 void LatLon::print(std::ostream& out) const {
@@ -106,14 +96,14 @@ void LatLon::fillGrib(grib_info& info) const {
 
     increments_.fillGrib(info);
     bbox_.fillGrib(info);
-    scan_.fillGrib(info);
+    grib_fill_scanning_mode(info, order_);
 }
 
 
 void LatLon::fillSpec(CustomSpec& spec) const {
     Gridded::fillSpec(spec);
     increments_.fillSpec(spec);
-    scan_.fillSpec(spec);
+    spec.set("order", order_);
 }
 
 
@@ -133,24 +123,22 @@ bool LatLon::sameAs(const Representation& other) const {
 bool LatLon::isPeriodicWestEast() const {
 
     // if range West-East is within one increment (or greater than) 360 degree
-    const Longitude& inc = increments_.west_east().longitude();
-    return bbox_.east() - bbox_.west() + inc >= Longitude::GLOBE;
+    return eckit::types::is_approximately_greater_or_equal(bbox_.east() - bbox_.west() + increments_.west_east(),
+                                                           LONGITUDE_GLOBE, PointLonLat::EPS);
 }
 
 
 bool LatLon::includesNorthPole() const {
 
     // if North latitude is within one increment from North Pole
-    const Latitude& inc = increments_.south_north().latitude();
-    return bbox_.north() + inc > Latitude::NORTH_POLE;
+    return eckit::types::is_strictly_greater(bbox_.north() + increments_.south_north(), NORTH_POLE, PointLonLat::EPS);
 }
 
 
 bool LatLon::includesSouthPole() const {
 
     // if South latitude is within one increment from South Pole
-    const Latitude& inc = increments_.south_north().latitude();
-    return bbox_.south() - inc < Latitude::SOUTH_POLE;
+    return eckit::types::is_strictly_greater(SOUTH_POLE, bbox_.south() - increments_.south_north(), PointLonLat::EPS);
 }
 
 
@@ -164,13 +152,13 @@ size_t LatLon::numberOfPoints() const {
 bool LatLon::getLongestElementDiagonal(double& d) const {
     constexpr double TWO = 2.;
 
-    auto snHalf = increments_.south_north().latitude().value() / TWO;
+    auto snHalf = increments_.south_north() / TWO;
     ASSERT(!eckit::types::is_approximately_equal(snHalf, 0.));
 
-    auto weHalf = increments_.west_east().longitude().value() / TWO;
+    auto weHalf = increments_.west_east() / TWO;
     ASSERT(!eckit::types::is_approximately_equal(weHalf, 0.));
 
-    d = TWO * util::Earth::distance({0., 0.}, {weHalf, snHalf});
+    d = TWO * util::Earth::distance(PointLonLat{0., 0.}, PointLonLat{weHalf, snHalf});
     return true;
 }
 
@@ -186,7 +174,7 @@ Representation* LatLon::globalise(data::MIRField& field) const {
     ASSERT(domain().isPeriodicWestEast());
 
     util::BoundingBox newbbox(bbox_);
-    globaliseBoundingBox(newbbox, increments_, {bbox_.south(), bbox_.west()});
+    globaliseBoundingBox(newbbox, increments_, {bbox_.west(), bbox_.south()});
 
     std::unique_ptr<LatLon> newll(const_cast<LatLon*>(croppedRepresentation(newbbox)));
 
@@ -197,10 +185,10 @@ Representation* LatLon::globalise(data::MIRField& field) const {
     size_t newn = newll->ni_ * newll->nj_;
 
     auto lat       = newbbox.north();
-    auto lon       = newbbox.west();
+    const auto lon = newbbox.west();
     size_t nBefore = 0;
     while (!bbox_.contains(lat, lon)) {
-        lat -= increments_.south_north().latitude();
+        lat -= increments_.south_north();
         nBefore += ni_;
         ASSERT(n + nBefore <= newn);
     }
@@ -234,10 +222,10 @@ void LatLon::fillMeshGen(util::MeshGeneratorParameters& params) const {
     if (params.meshGenerator_.empty()) {
         params.meshGenerator_ = "structured";
     }
-    if (boundingBox().south() > Latitude::EQUATOR) {
+    if (eckit::types::is_strictly_greater(boundingBox().south(), 0., PointLonLat::EPS)) {
         params.set("force_include_south_pole", true);
     }
-    if (boundingBox().north() < Latitude::EQUATOR) {
+    if (eckit::types::is_strictly_greater(0., boundingBox().north(), PointLonLat::EPS)) {
         params.set("force_include_north_pole", true);
     }
 }
@@ -279,100 +267,32 @@ void LatLon::validate(const MIRValuesVector& values) const {
 }
 
 
-LatLon::LatLonIterator::LatLonIterator(size_t ni, size_t nj, Latitude north, Longitude west,
-                                       const util::Increments& increments) :
-    ni_(ni),
-    nj_(nj),
-    north_(north.fraction()),
-    west_(west.fraction()),
-    we_(increments.west_east().longitude().fraction()),
-    ns_(increments.south_north().latitude().fraction()),
-    i_(0),
-    j_(0),
-    count_(0),
-    first_(true) {
-    lat_      = north_;
-    lon_      = west_;
-    latValue_ = lat_;
-    lonValue_ = lon_;
-}
+void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increments& inc, const PointLonLat& reference) {
+    using eckit::geo::range::Regular;
 
-
-LatLon::LatLonIterator::~LatLonIterator() {
-    auto count = count_ + (i_ > 0 || j_ > 0 ? 1 : 0);
-    ASSERT(count == ni_ * nj_);
-}
-
-
-void LatLon::LatLonIterator::print(std::ostream& out) const {
-    out << "LatLonIterator["
-        << "ni=" << ni_ << ",nj=" << nj_ << ",north=" << north_ << ",west=" << west_ << ",we=" << we_ << ",ns=" << ns_
-        << ",i=" << i_ << ",j=" << j_ << ",count=" << count_ << "]";
-}
-
-
-bool LatLon::LatLonIterator::next(Latitude& lat, Longitude& lon) {
-    if (j_ < nj_) {
-        if (i_ < ni_) {
-            lat = latValue_;
-            lon = lonValue_;
-
-            lon_ += we_;
-
-            if (first_) {
-                first_ = false;
-            }
-            else {
-                count_++;
-            }
-
-            if (++i_ == ni_) {
-                j_++;
-                i_ = 0;
-                lat_ -= ns_;
-                lon_      = west_;
-                latValue_ = lat_;
-            }
-
-            lonValue_ = lon_;
-
-            return true;
-        }
-    }
-    return false;
-}
-
-
-void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increments& inc, const PointLatLon& reference) {
-    using eckit::Fraction;
-    using iterator::detail::RegularIterator;
-
-    Fraction sn = inc.south_north().latitude().fraction();
-    Fraction we = inc.west_east().longitude().fraction();
+    const auto sn = inc.south_north();
+    const auto we = inc.west_east();
     ASSERT(sn > 0);
     ASSERT(we > 0);
-
-    Fraction shift_sn = (reference.lat().fraction() / sn).decimalPart() * sn;
-    Fraction shift_we = (reference.lon().fraction() / we).decimalPart() * we;
 
 
     // Latitude limits
 
-    Latitude n = shift_sn + RegularIterator::adjust(Latitude::NORTH_POLE.fraction() - shift_sn, sn, false);
-    Latitude s = shift_sn + RegularIterator::adjust(Latitude::SOUTH_POLE.fraction() - shift_sn, sn, true);
+    const auto n = Regular::adjust(NORTH_POLE, sn, reference.lat(), false, PointLonLat::EPS);
+    const auto s = Regular::adjust(SOUTH_POLE, sn, reference.lat(), true, PointLonLat::EPS);
 
 
     // Longitude limits
     // - West for non-periodic grids is not corrected!
     // - East for periodic grids is W + 360 - increment
 
-    Longitude w = bbox.west();
+    auto w = bbox.west();
     if (inc.isPeriodic()) {
-        w = shift_we + RegularIterator::adjust(Longitude::GREENWICH.fraction() - shift_we, we, true);
+        w = Regular::adjust(0., we, reference.lon(), true, PointLonLat::EPS);
     }
 
-    Longitude e = shift_we + RegularIterator::adjust(w.fraction() + Longitude::GLOBE.fraction() - shift_we, we, false);
-    if (e - w == Longitude::GLOBE) {
+    auto e = Regular::adjust(w + LONGITUDE_GLOBE, we, reference.lon(), false, PointLonLat::EPS);
+    if (eckit::types::is_approximately_equal(e - w, LONGITUDE_GLOBE, PointLonLat::EPS)) {
         e -= we;
     }
 
@@ -383,29 +303,49 @@ void LatLon::globaliseBoundingBox(util::BoundingBox& bbox, const util::Increment
 
 
 void LatLon::correctBoundingBox(util::BoundingBox& bbox, size_t& ni, size_t& nj, const util::Increments& inc,
-                                const PointLatLon& reference) {
-    using iterator::detail::RegularIterator;
+                                const PointLonLat& reference) {
+    using eckit::geo::range::Regular;
+
+    // bounds within the precision of a grid point include it, as encoded to the microdegree (MIR-351)
+    auto bound = [](double value, double inc, double ref, bool up) {
+        return inc == 0 ? value : Regular::adjust(value, inc, ref, up, PRECISION);
+    };
+
+    auto eq = [](double a, double b) { return eckit::types::is_approximately_equal(a, b, PointLonLat::EPS); };
+
+    // ... but not beyond the poles
+    const auto sn  = inc.south_north();
+    auto bound_lat = [&](double lat, bool up) {
+        const auto value = bound(lat, sn, reference.lat(), up);
+        return eckit::types::is_strictly_greater(SOUTH_POLE, value, PointLonLat::EPS) ||
+                       eckit::types::is_strictly_greater(value, NORTH_POLE, PointLonLat::EPS)
+                   ? lat
+                   : value;
+    };
 
     // Latitude/longitude ranges
-    RegularIterator lat{bbox.south().fraction(), bbox.north().fraction(), inc.south_north().latitude().fraction(),
-                        reference.lat().fraction()};
-    auto n = lat.b();
-    auto s = lat.a();
+    const eckit::geo::range::RegularLatitude lat(sn, bound_lat(bbox.south(), true), bound_lat(bbox.north(), false),
+                                                 reference.lat());
+    const auto n = lat.b();
+    const auto s = lat.a();
 
-    nj = lat.n();
+    nj = lat.size();
     ASSERT(nj > 0);
 
-    RegularIterator lon{bbox.west().fraction(), bbox.east().fraction(), inc.west_east().longitude().fraction(),
-                        reference.lon().fraction(), Longitude::GLOBE.fraction()};
-    auto w = lon.a();
-    auto e = lon.b();
+    const auto we = inc.west_east();
+    const eckit::geo::range::RegularLongitude lon(we, bound(bbox.west(), we, reference.lon(), true),
+                                                  bound(bbox.east(), we, reference.lon(), false), reference.lon());
+    const auto w = lon.a();
+    const auto e = lon.b();
 
-    ni = lon.n();
+    ni = lon.size();
     ASSERT(ni > 0);
 
-    // checks
-    ASSERT(w + (ni - 1) * lon.inc() == e || ni * lon.inc() == Longitude::GLOBE.fraction());
-    ASSERT(s + (nj - 1) * lat.inc() == n);
+    // checks, of the ranges' increments (as fractions, which the increments approximate)
+    const auto lon_inc = static_cast<double>(lon.increment());
+    const auto lat_inc = static_cast<double>(lat.increment());
+    ASSERT(eq(w + static_cast<double>(ni - 1) * lon_inc, e) || eq(static_cast<double>(ni) * lon_inc, LONGITUDE_GLOBE));
+    ASSERT(eq(s + static_cast<double>(nj - 1) * lat_inc, n));
 
     bbox = {n, w, s, e};
 }

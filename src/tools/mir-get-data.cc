@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <algorithm>
@@ -17,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "eckit/geo/Grid.h"
+#include "eckit/geo/Search.h"
 #include "eckit/option/CmdArgs.h"
 #include "eckit/option/SimpleOption.h"
 #include "eckit/option/VectorOption.h"
@@ -25,22 +19,23 @@
 #include "mir/input/MIRInput.h"
 #include "mir/param/ConfigurationWrapper.h"
 #include "mir/param/SimpleParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
-#include "mir/search/PointSearch.h"
 #include "mir/stats/detail/Counter.h"
 #include "mir/tools/MIRTool.h"
+#include "mir/util/Angles.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Grib.h"
 #include "mir/util/Log.h"
+#include "mir/util/Search.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::tools {
 
 
 using coord_t      = std::vector<double>;
-using neighbours_t = std::vector<search::PointSearch::PointValueType>;
+using neighbours_t = eckit::geo::Search::Neighbours;
 using prec_t       = decltype(Log::info().precision());
 
 
@@ -107,10 +102,11 @@ struct CoordinatesFromRepresentation : Coordinates {
         lats_.assign(N, std::numeric_limits<double>::signaling_NaN());
         lons_.assign(N, std::numeric_limits<double>::signaling_NaN());
 
-        for (const std::unique_ptr<repres::Iterator> it(rep.iterator()); it->next();) {
-            const Point2& P(**it);
-            lats_.at(it->index()) = P[0];
-            lons_.at(it->index()) = P[1];
+        const auto& points = rep.canonicalGrid();
+        for (auto it = points.cbegin(); it; ++it) {
+            const auto P         = std::get<PointLonLat>(*it);  // a copy: *it is a temporary
+            lats_.at(it.index()) = P.lat();
+            lons_.at(it.index()) = P.lon();
         }
     }
     const coord_t& latitudes() const override { return lats_; }
@@ -198,7 +194,8 @@ size_t diff(Log::Channel& out, double toleranceLat, double toleranceLon, const C
     stats::detail::Counter statsLon(empty);
 
     auto showPointAt = [&](std::ostream& out, size_t n) -> std::ostream& {
-        return out << "\n\t@[0]=" << n << '\t' << Point2(lat1[n], lon1[n]) << '\t' << Point2(lat2[n], lon2[n]);
+        return out << "\n\t@[0]=" << n << "\t{" << lat1[n] << ',' << lon1[n] << "}\t{" << lat2[n] << ',' << lon2[n]
+                   << '}';
     };
 
     auto showCoordMinMax = [&](std::ostream& out, const std::string& name, const coord_t& c) -> std::ostream& {
@@ -209,8 +206,8 @@ size_t diff(Log::Channel& out, double toleranceLat, double toleranceLon, const C
 
     size_t Ndiff = 0;
     for (size_t n = 0; n < N; ++n) {
-        double dlat = Latitude(lat1[n]).distance(lat2[n]).value();
-        double dlon = LongitudeDouble(lon1[n]).distance(lon2[n]).value();
+        double dlat = std::abs(lat1[n] - lat2[n]);
+        double dlon = std::abs(util::normalise_longitude(lon2[n] - lon1[n], -LONGITUDE_GLOBE / 2.));
 
         statsLat.count(dlat);
         statsLon.count(dlon);
@@ -241,7 +238,7 @@ size_t diff(Log::Channel& out, double toleranceLat, double toleranceLon, const C
 }
 
 
-const neighbours_t& getNeighbours(Point2 p, size_t n, const repres::Representation& rep,
+const neighbours_t& getNeighbours(const PointLonLat& p, size_t n, const repres::Representation& rep,
                                   const param::MIRParametrisation& param) {
     static std::map<std::string, neighbours_t> cache;
 
@@ -251,13 +248,11 @@ const neighbours_t& getNeighbours(Point2 p, size_t n, const repres::Representati
         return cached->second;
     }
 
-    search::PointSearch::PointType pt;
-    util::Earth::convertSphericalToCartesian(p, pt);
-
-    search::PointSearch sptree(param, rep);
+    // (lon, lat), converted by the search on its figure (the representation's)
+    const auto sptree = util::make_search(param, rep);
 
     neighbours_t closest;
-    sptree.closestNPoints(pt, n, closest);
+    closest = sptree->search_knn(p, n);
     ASSERT(n == closest.size());
 
     return (cache[key] = std::move(closest));
@@ -298,11 +293,12 @@ void MIRGetData::execute(const eckit::option::CmdArgs& args) {
     args.get("nclosest", nclosest);
 
 
-    Point2 p;
+    PointLonLat p;
     std::vector<double> closest;
     if (args.get("closest", closest)) {
         ASSERT(closest.size() == 2);
-        p = Point2(closest[1], closest[0]);
+        p = PointLonLat{closest[1], closest[0]};  // option is latitude/longitude
+        PointLonLat::assert_latitude_range(p);
     }
     else {
         nclosest = 0;
@@ -325,15 +321,16 @@ void MIRGetData::execute(const eckit::option::CmdArgs& args) {
 
             if (dryrun) {
                 ASSERT(rep->numberOfPoints() == values.size());
-                for (const std::unique_ptr<repres::Iterator> it(rep->iterator()); it->next();) {
+                for (const auto& point : rep->canonicalGrid()) {
                 }
                 continue;
             }
 
             if (!atlas && !ecc && (nclosest == 0)) {
-                for (const std::unique_ptr<repres::Iterator> it(rep->iterator()); it->next();) {
-                    const Point2& P(**it);
-                    log << "\t" << P[0] << '\t' << P[1] << '\t' << values.at(it->index()) << std::endl;
+                const auto& points = rep->canonicalGrid();
+                for (auto it = points.cbegin(); it; ++it) {
+                    const auto P = std::get<PointLonLat>(*it);  // a copy: *it is a temporary
+                    log << "\t" << P.lat() << '\t' << P.lon() << '\t' << values.at(it.index()) << std::endl;
                 }
 
                 log << std::endl;
@@ -345,13 +342,13 @@ void MIRGetData::execute(const eckit::option::CmdArgs& args) {
             if (nclosest > 0) {
                 size_t c = 1;
                 for (const auto& n : getNeighbours(p, nclosest, *rep, args_wrap)) {
-                    size_t i = n.payload();
-                    Point2 q(crd->longitudes()[i], crd->latitudes()[i]);
+                    size_t i = n.index;
+                    const PointLonLat q{crd->longitudes()[i], crd->latitudes()[i]};
                     ASSERT(i < values.size());
 
                     constexpr double THOUSAND = 1000;
                     log << "- " << c++ << " -"
-                        << " index=" << i << " latitude=" << q[1] << " longitude=" << q[0]
+                        << " index=" << i << " latitude=" << q.lat() << " longitude=" << q.lon()
                         << " distance=" << util::Earth::distance(p, q) / THOUSAND << " (km)"
                         << " value=" << values[i] << std::endl;
                 }

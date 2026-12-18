@@ -1,29 +1,24 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "TenMinutesMask.h"
 
 #include <cstdio>
 #include <memory>
+#include <variant>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/io/StdFile.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/Mutex.h"
 #include "mir/util/Trace.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::lsm {
@@ -81,18 +76,18 @@ TenMinutesMask::TenMinutesMask(const std::string& name, const eckit::PathName& p
     // NOTE: this is not using 3D coordinate systems
     // mask_.reserve(grid.size());
 
-    for (const std::unique_ptr<repres::Iterator> it(representation.iterator()); it->next();) {
-        const auto& p = it->pointUnrotated();
-        Latitude lat  = p.lat();
-        Longitude lon = p.lon().normalise(Longitude::GREENWICH);
+    for (const auto& point : representation.canonicalGridUnrotated()) {
+        const auto p   = std::get<PointLonLat>(point);
+        const auto lat = p.lat();
+        const auto lon = PointLonLat::normalise_angle_to_minimum(p.lon(), 0.);
 
-        ASSERT(lat >= Latitude::SOUTH_POLE);
-        ASSERT(lat <= Latitude::NORTH_POLE);
+        ASSERT(eckit::types::is_approximately_greater_or_equal(lat, SOUTH_POLE, PointLonLat::EPS));
+        ASSERT(eckit::types::is_approximately_lesser_or_equal(lat, NORTH_POLE, PointLonLat::EPS));
 
-        auto row = int((Latitude::NORTH_POLE - lat).value() * (ROWS - 1) / Latitude::GLOBE.value());
+        auto row = int((NORTH_POLE - lat) * (ROWS - 1) / LATITUDE_GLOBE);
         ASSERT(0 <= row && row < int(ROWS));
 
-        auto col = int(lon.value() * COLS / Longitude::GLOBE.value());
+        auto col = int(lon * COLS / LONGITUDE_GLOBE);
         ASSERT(0 <= col && col < int(COLS));
 
         mask_.push_back(ten_minutes_[size_t(row)][size_t(col)]);

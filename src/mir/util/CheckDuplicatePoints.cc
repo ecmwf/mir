@@ -1,19 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/util/CheckDuplicatePoints.h"
 
 #include <set>
 #include <sstream>
+#include <string>
 #include <utility>
 
 #include "eckit/config/Resource.h"
@@ -39,7 +32,10 @@ void check_duplicate_points(const std::string& title, const std::vector<double>&
     bool checkDuplicatePoints = check;
     parametrisation.get("checkDuplicatePoints", checkDuplicatePoints);
 
-    if (!checkDuplicatePoints) {
+    bool duplicates_allowed = false;  // declared by the grid
+    parametrisation.get("duplicates_allowed", duplicates_allowed);
+
+    if (!checkDuplicatePoints || duplicates_allowed) {
         return;
     }
 

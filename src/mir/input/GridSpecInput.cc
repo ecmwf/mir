@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/GridSpecInput.h"
@@ -33,7 +25,7 @@ GridSpecInput::GridSpecInput() : size_(0) {}
 
 GridSpecInput::GridSpecInput(const std::string& gridspec, bool gridded) : size_(0) {
     util::ValueMap map;
-    map["gridspec"]                       = gridspec;
+    map["gridSpec"]                       = gridspec;
     map[gridded ? "gridded" : "spectral"] = true;
 
     setAuxiliaryInformation(map);
@@ -43,8 +35,12 @@ GridSpecInput::GridSpecInput(const std::string& gridspec, bool gridded) : size_(
 void GridSpecInput::setAuxiliaryInformation(const util::ValueMap& map) {
     ArtificialInput::setAuxiliaryInformation(map);
 
+    // gridSpec (as ecCodes), or gridspec (as before), as given by the user
     std::string gridspec;
-    ASSERT(parametrisation().get("gridspec", gridspec));
+    if (!parametrisation().get("gridSpec", gridspec) && !parametrisation().get("gridspec", gridspec)) {
+        throw exception::UserError("GridSpecInput: gridSpec required");
+    }
+    parametrisation().set("gridSpec", gridspec);
 
     ASSERT(!parametrisation().has("spectral") || !parametrisation().has("gridded"));
     parametrisation().set(parametrisation().has("spectral") ? "spectral" : "gridded", true);

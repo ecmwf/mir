@@ -1,26 +1,24 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/area/Area.h"
 
+#include <cmath>
 #include <map>
 #include <memory>
 #include <sstream>
+#include <variant>
+#include <vector>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/config/LibMir.h"
 #include "mir/key/Area.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
+#include "mir/util/Angles.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/IndexMapping.h"
 
@@ -31,7 +29,7 @@ namespace mir::action {
 struct LL {
     double lat_;
     double lon_;
-    LL(Latitude lat, Longitude lon) : lat_(lat.value()), lon_(lon.value()) {}
+    LL(double lat, double lon) : lat_(lat), lon_(lon) {}
     bool operator<(const LL& other) const {
         // Order must be like natural scanning mode
         if (lat_ == other.lat_) {
@@ -53,23 +51,26 @@ void Area::apply(const repres::Representation& repres, util::BoundingBox& bbox, 
                  bool projection) {
     std::map<LL, size_t> m;
 
-    Latitude n  = 0;
-    Latitude s  = 0;
-    Longitude e = 0;
-    Longitude w = 0;
+    double n = 0.;
+    double s = 0.;
+    double e = 0.;
+    double w = 0.;
 
     bool first = true;
 
-    // Point can be     interpreted "projected" or "non-projected"/"unrotated"
-    for (const std::unique_ptr<repres::Iterator> it(repres.iterator()); it->next();) {
-        const auto point(projection ? PointLatLon(it->pointRotated().x(), it->pointRotated().y())
-                                    : it->pointUnrotated());
-
-        // Log::debug() << point << " ====> " << bbox.contains(point) << std::endl;
+    // points either projected (rotated) or of the grid frame (unrotated)
+    const auto& points = projection ? repres.canonicalGrid() : repres.canonicalGridUnrotated();
+    for (auto it = points.cbegin(); it; ++it) {
+        // a projection can define points that aren't on the Earth's surface (space_view, beyond the visible disc):
+        // these are skipped (not finite), the others kept by their index
+        const auto point = std::get<PointLonLat>(*it);
+        if (!std::isfinite(point.lat()) || !std::isfinite(point.lon())) {
+            continue;
+        }
 
         if (bbox.contains(point)) {
-            const Latitude& lat = point.lat();
-            const Longitude lon = point.lon().normalise(bbox.west());
+            const auto lat = point.lat();
+            const auto lon = util::normalise_longitude(point.lon(), bbox.west());
 
             if (first) {
                 n = s = lat;
@@ -107,6 +108,11 @@ void Area::apply(const repres::Representation& repres, util::BoundingBox& bbox, 
 
     // Set resulting bounding box
     bbox = util::BoundingBox(n, w, s, e);
+}
+
+
+void Area::json(eckit::JSON& j) const {
+    j << "area" << spec_value(bbox_);
 }
 
 

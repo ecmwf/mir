@@ -1,23 +1,18 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/gauss/regular/Regular.h"
 
+#include "eckit/geo/range/Regular.h"
 #include "eckit/log/JSON.h"
 #include "eckit/spec/Custom.h"
 #include "eckit/types/FloatCompare.h"
 
 #include "mir/api/MIRJob.h"
 #include "mir/api/mir_config.h"
+#include "mir/param/MIRParametrisation.h"
+#include "mir/util/Angles.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
@@ -29,14 +24,18 @@ namespace mir::repres::gauss::regular {
 
 
 Regular::Regular(const param::MIRParametrisation& parametrisation) :
-    Gaussian(parametrisation), k_(0), Ni_(0), Nj_(0), scan_(parametrisation) {
+    Gaussian(parametrisation), k_(0), Ni_(0), Nj_(0), order_([&parametrisation]() {
+        std::string order;  // (empty for the default)
+        parametrisation.get("order", order);
+        return grib_order(order);
+    }()) {
     // adjust latitudes, longitudes and re-set bounding box
-    Latitude n = bbox_.north();
-    Latitude s = bbox_.south();
+    auto n = bbox_.north();
+    auto s = bbox_.south();
     correctSouthNorth(s, n);
 
-    Longitude e = bbox_.east();
-    Longitude w = bbox_.west();
+    auto e = bbox_.east();
+    auto w = bbox_.west();
     correctWestEast(w, e);
 
     auto old(bbox_);
@@ -48,16 +47,16 @@ Regular::Regular(const param::MIRParametrisation& parametrisation) :
 }
 
 
-Regular::Regular(size_t N, const util::BoundingBox& bbox, double angularPrecision, const std::string& scan) :
-    Gaussian(N, bbox, angularPrecision), k_(0), Ni_(0), Nj_(0), scan_(scan) {
+Regular::Regular(size_t N, const util::BoundingBox& bbox, double angularPrecision, const std::string& order) :
+    Gaussian(N, bbox, angularPrecision), k_(0), Ni_(0), Nj_(0), order_(grib_order(order)) {
 
     // adjust latitudes, longitudes and re-set bounding box
-    Latitude n = bbox.north();
-    Latitude s = bbox.south();
+    auto n = bbox.north();
+    auto s = bbox.south();
     correctSouthNorth(s, n);
 
-    Longitude w = bbox.west();
-    Longitude e = bbox.east();
+    auto w = bbox.west();
+    auto e = bbox.east();
     correctWestEast(w, e);
 
     bbox_ = util::BoundingBox(n, w, s, e);
@@ -78,7 +77,7 @@ void Regular::fillGrib(grib_info& info) const {
     info.grid.Nj                           = static_cast<long>(Nj_);
 
     bbox_.fillGrib(info);
-    scan_.fillGrib(info);
+    grib_fill_scanning_mode(info, order_);
 }
 
 
@@ -87,7 +86,7 @@ void Regular::fillSpec(CustomSpec& spec) const {
 
     spec.set("grid", "F" + std::to_string(N_));
 
-    scan_.fillSpec(spec);
+    spec.set("order", order_);
 }
 
 
@@ -97,38 +96,28 @@ void Regular::makeName(std::ostream& out) const {
 }
 
 
-void Regular::correctWestEast(Longitude& w, Longitude& e) const {
-    using eckit::Fraction;
-    ASSERT(w <= e);
+void Regular::correctWestEast(double& w, double& e) const {
 
-    Fraction inc = getSmallestIncrement();
+    auto eq = [](double a, double b) { return eckit::types::is_approximately_equal(a, b, PointLonLat::EPS); };
+    ASSERT(eckit::types::is_approximately_lesser_or_equal(w, e, PointLonLat::EPS));
+
+    const auto inc = getSmallestIncrement();
     ASSERT(inc > 0);
 
-    if (angleApproximatelyEqual(Longitude::GREENWICH, w) &&
-        (angleApproximatelyEqual(Longitude::GLOBE - inc, e - w) || Longitude::GLOBE - inc < e - w ||
-         (e != w && e.normalise(w) == w))) {
+    if (angleApproximatelyEqual(0., w) &&
+        (angleApproximatelyEqual(LONGITUDE_GLOBE - inc, e - w) || LONGITUDE_GLOBE - inc < e - w ||
+         (!eq(e, w) && eq(util::normalise_longitude(e, w), w)))) {
 
-        w = Longitude::GREENWICH;
-        e = Longitude::GLOBE - inc;
+        w = 0.;
+        e = LONGITUDE_GLOBE - inc;
     }
     else {
+        // to the longitudes of the grid within the bounds ('inwards'), as encoded
+        const auto x = row(static_cast<long>(N_ * 4), w, e, angularPrecision_ > 0 ? angularPrecision_ : 0.);
+        ASSERT(x.size > 0);
 
-        const Fraction west = w.fraction();
-        const Fraction east = e.fraction();
-
-        Fraction::value_type Nw = (west / inc).integralPart();
-        if (Nw * inc < west && !angleApproximatelyEqual(Nw * inc, w)) {
-            Nw += 1;
-        }
-
-        Fraction::value_type Ne = (east / inc).integralPart();
-        if (Ne * inc > east && !angleApproximatelyEqual(Ne * inc, e)) {
-            Ne -= 1;
-        }
-
-        ASSERT(Nw <= Ne);
-        w = Nw * inc;
-        e = Ne * inc;
+        w = x.first;
+        e = x.last;
     }
 }
 
@@ -139,9 +128,9 @@ bool Regular::sameAs(const Representation& other) const {
 }
 
 
-eckit::Fraction Regular::getSmallestIncrement() const {
+double Regular::getSmallestIncrement() const {
     ASSERT(N_);
-    return {90, eckit::Fraction::value_type(N_)};
+    return PointLonLat::RIGHT_ANGLE / static_cast<double>(N_);
 }
 
 
@@ -161,10 +150,10 @@ bool Regular::getLongestElementDiagonal(double& d) const {
     auto snHalf = (lats[N_ - 1] - lats[N_]) / TWO;
     ASSERT(!eckit::types::is_approximately_equal(snHalf, 0.));
 
-    auto weHalf = double(getSmallestIncrement()) / TWO;
+    auto weHalf = getSmallestIncrement() / TWO;
     ASSERT(!eckit::types::is_approximately_equal(weHalf, 0.));
 
-    d = TWO * util::Earth::distance({0., 0.}, {weHalf, snHalf});
+    d = TWO * util::Earth::distance(PointLonLat{0., 0.}, PointLonLat{weHalf, snHalf});
     return true;
 }
 
@@ -180,29 +169,21 @@ void Regular::json(eckit::JSON& s) const {
 
 util::BoundingBox Regular::extendBoundingBox(const util::BoundingBox& bbox) const {
 
-    // adjust West/East to include bbox's West/East
-    Longitude w = bbox.west();
-    Longitude e = bbox.east();
-    {
-        auto inc = getSmallestIncrement();
+    // adjust West/East to include bbox's West/East and one more longitude of the grid each way (if not around)
+    using eckit::geo::range::Regular;
 
-        auto Nmax = (Longitude::GLOBE.fraction() / inc).integralPart();
-        auto Nw   = (w.fraction() / inc).integralPart() - 1;
-        auto Ne   = (e.fraction() / inc).integralPart() + 1;
+    const auto inc = getSmallestIncrement();
+    auto w         = Regular::adjust(bbox.west(), inc, 0., true, PointLonLat::EPS) - inc;
+    auto e         = Regular::adjust(bbox.east(), inc, 0., false, PointLonLat::EPS) + inc;
 
-        if (Ne - Nw < Nmax) {
-            w = Nw * inc;
-            e = Ne * inc;
-        }
-        else {
-            w = 0;
-            e = Longitude::GLOBE;
-        }
+    if (std::lround((e - w) / inc) >= static_cast<long>(4 * N_)) {
+        w = 0.;
+        e = LONGITUDE_GLOBE;
     }
 
     // adjust South/North to include bbox's South/North ('outwards')
-    Latitude s = bbox.south();
-    Latitude n = bbox.north();
+    auto s = bbox.south();
+    auto n = bbox.north();
     correctSouthNorth(s, n, false);
 
     // set bounding box
@@ -214,8 +195,8 @@ util::BoundingBox Regular::extendBoundingBox(const util::BoundingBox& bbox) cons
 
 
 bool Regular::isPeriodicWestEast() const {
-    eckit::Fraction inc = getSmallestIncrement();
-    return bbox_.east() - bbox_.west() + inc >= Longitude::GLOBE;
+    return eckit::types::is_approximately_greater_or_equal(bbox_.east() - bbox_.west() + getSmallestIncrement(),
+                                                           LONGITUDE_GLOBE, PointLonLat::EPS);
 }
 
 
@@ -230,29 +211,17 @@ void Regular::setNiNj() {
     const auto inc   = getSmallestIncrement();
     const auto& lats = latitudes();
 
-    const Longitude& west = bbox_.west();
-    const Longitude& east = bbox_.east();
-    const Latitude& south = bbox_.south();
-    const Latitude& north = bbox_.north();
+    const auto west  = bbox_.west();
+    const auto east  = bbox_.east();
+    const auto south = bbox_.south();
+    const auto north = bbox_.north();
+
+    constexpr auto EPS = PointLonLat::EPS;
 
     Ni_ = N_ * 4;
 
-    if (east - west + inc < Longitude::GLOBE) {
-
-        auto w  = west.fraction();
-        auto Nw = (w / inc).integralPart();
-        if (Nw * inc < w) {
-            Nw += 1;
-        }
-
-        auto e  = east.fraction();
-        auto Ne = (e / inc).integralPart();
-        if (Ne * inc > e) {
-            Ne -= 1;
-        }
-
-        ASSERT(Ne - Nw + 1 > 0);
-        Ni_ = size_t(Ne - Nw + 1);
+    if (eckit::types::is_strictly_greater(LONGITUDE_GLOBE, east - west + inc, EPS)) {
+        Ni_ = row(static_cast<long>(N_ * 4), west, east).size;
 
         ASSERT(2 <= Ni_ && Ni_ <= N_ * 4);
     }
@@ -260,13 +229,15 @@ void Regular::setNiNj() {
     k_  = 0;
     Nj_ = N_ * 2;
 
-    if (north < lats.front() || south > lats.back()) {
+    if (eckit::types::is_strictly_greater(lats.front(), north, EPS) ||
+        eckit::types::is_strictly_greater(south, lats.back(), EPS)) {
         Nj_ = 0;
-        for (Latitude lat : lats) {
-            if (north < lat && !angleApproximatelyEqual(north, lat)) {
+        for (const auto lat : lats) {
+            if (eckit::types::is_strictly_greater(lat, north, EPS) && !angleApproximatelyEqual(north, lat)) {
                 ++k_;
             }
-            else if (south <= lat || angleApproximatelyEqual(south, lat)) {
+            else if (eckit::types::is_approximately_lesser_or_equal(south, lat, EPS) ||
+                     angleApproximatelyEqual(south, lat)) {
                 ++Nj_;
             }
             else {
@@ -300,11 +271,6 @@ size_t Regular::frame(MIRValuesVector& values, size_t size, double missingValue)
 
     ASSERT(k == values.size());
     return count;
-}
-
-
-void Regular::reorder(MIRValuesVector& values) const {
-    grib_reorder(values, order(), Ni_, Nj_);
 }
 
 

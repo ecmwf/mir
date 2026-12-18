@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/gauss/regular/RotatedGG.h"
@@ -17,8 +9,8 @@
 
 #include "eckit/spec/Custom.h"
 
-#include "mir/repres/gauss/GaussianIterator.h"
 #include "mir/util/Atlas.h"
+#include "mir/util/Domain.h"
 #include "mir/util/Grib.h"
 
 
@@ -46,14 +38,13 @@ bool RotatedGG::sameAs(const Representation& other) const {
 }
 
 
-Iterator* RotatedGG::iterator() const {
-    std::vector<long> pl(N_ * 2, long(4 * N_));
-    return new gauss::GaussianIterator(latitudes(), std::move(pl), bbox_, N_, Nj_, k_, rotation_);
+const Gridded* RotatedGG::croppedRepresentation(const util::BoundingBox& bbox) const {
+    return new RotatedGG(N_, rotation_, bbox, angularPrecision_);
 }
 
 
-const Gridded* RotatedGG::croppedRepresentation(const util::BoundingBox& bbox) const {
-    return new RotatedGG(N_, rotation_, bbox, angularPrecision_);
+util::Domain RotatedGG::geographicDomain() const {
+    return rotation_.domain(domain());
 }
 
 
@@ -65,8 +56,7 @@ void RotatedGG::makeName(std::ostream& out) const {
 
 void RotatedGG::fillGrib(grib_info& info) const {
     Regular::fillGrib(info);
-    rotation_.fillGrib(info);
-    info.grid.grid_type = CODES_UTIL_GRID_SPEC_ROTATED_GG;
+    rotation_.fillGrib(info, CODES_UTIL_GRID_SPEC_ROTATED_GG);
 }
 
 

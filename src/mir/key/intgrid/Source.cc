@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/key/intgrid/Source.h"
@@ -28,7 +20,7 @@ static const IntgridBuilder<Source> __intgrid1("source");
 static const IntgridBuilder<Source> __intgrid2("SOURCE");
 
 
-Source::Source(const param::MIRParametrisation& parametrisation, long /*unused*/) : Intgrid(parametrisation) {
+Source::Source(const param::MIRParametrisation& parametrisation) : Intgrid(parametrisation) {
     std::unique_ptr<util::SpectralOrder> spectralOrder(util::SpectralOrderFactory::build("cubic"));
     ASSERT(spectralOrder);
 
@@ -37,8 +29,8 @@ Source::Source(const param::MIRParametrisation& parametrisation, long /*unused*/
                                 !truncation.empty() && std::all_of(truncation.begin(), truncation.end(), ::isdigit)) {
         T = std::stol(truncation);
     }
-    else {
-        ASSERT(parametrisation_.fieldParametrisation().get("truncation", T));
+    else if (!parametrisation_.fieldParametrisation().get("truncation", T)) {
+        throw exception::UserError("Intgrid: 'source' requires spectral input, or a numeric 'truncation'");
     }
     ASSERT(T > 0);
 

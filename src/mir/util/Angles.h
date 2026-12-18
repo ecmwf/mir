@@ -1,20 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <cmath>
 
-#include "mir/util/LongitudeDouble.h"
+#include "eckit/geo/PointLonLat.h"
+#include "eckit/types/FloatCompare.h"
 
 
 namespace mir::util {
@@ -32,9 +25,12 @@ inline double radian_to_degree(const double& a) {
 }
 
 
-/// @return longitude in degree within range [minimum, minimum + 360[
+/// @return longitude in degree within range [minimum, minimum + 360[, those within PointLonLat::EPS short of
+/// minimum + 360 as minimum (as the comparisons of coordinates)
 inline double normalise_longitude(const double& lon, const double& minimum) {
-    return LongitudeDouble(lon).normalise(minimum).value();
+    using eckit::geo::PointLonLat;
+    const auto l = PointLonLat::normalise_angle_to_minimum(lon, minimum);
+    return eckit::types::is_approximately_equal(l, minimum + PointLonLat::FULL_ANGLE, PointLonLat::EPS) ? minimum : l;
 }
 
 

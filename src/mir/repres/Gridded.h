@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -75,7 +67,8 @@ protected:
     // -- Overridden methods
 
     void fillSpec(CustomSpec&) const override;
-    void reorder(MIRValuesVector&) const override;
+    void reorderToCanonical(MIRValuesVector&) const override;
+    void reorderFromCanonical(MIRValuesVector&) const override;
 
     util::Domain domain() const override;
     const util::BoundingBox& boundingBox() const override;

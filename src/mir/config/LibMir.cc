@@ -1,27 +1,23 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/config/LibMir.h"
 
 #include <algorithm>
 #include <set>
+#include <sstream>
 
-#include "eckit/memory/Shmget.h"
+#include "eckit/cache/DiskCache.h"
+#include "eckit/cache/Roots.h"
 #include "eckit/config/Configuration.h"
 #include "eckit/config/Resource.h"
 #include "eckit/filesystem/PathName.h"
+#include "eckit/log/JSON.h"
 #include "eckit/utils/MD5.h"
 
 #include "mir/api/mir_version.h"
+#include "mir/caching/InMemoryCacheBase.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 
@@ -42,6 +38,86 @@ std::string LibMir::cacheDir() {
 }
 
 
+namespace {
+
+
+/// Cache paths, as the caches use them (read in order, written in the first writable)
+eckit::cache::Roots cache_roots() {
+    return eckit::cache::Roots{LibMir::cacheDir()};
+}
+
+
+}  // namespace
+
+
+std::string LibMir::cacheInfo() {
+    const auto roots    = cache_roots();
+    const auto writable = roots.writablePaths();
+
+    std::ostringstream out;
+    eckit::JSON j(out);
+
+    j.startObject();
+
+    j << "memory";
+    caching::InMemoryCacheBase::json(j);
+
+    j << "disk";
+    j.startObject();
+
+    j << "control";
+    j.startObject();
+    j << "caching" << caching();
+    j << "throw_on_miss" << cacheThrowOnMiss();
+    j << "paths";
+    j.startObject();
+    j << "readable";
+    j.startList();
+    for (const auto& p : roots.readablePaths()) {
+        j << p.asString();
+    }
+    j.endList();
+    j << "writable";
+    j.startList();
+    for (const auto& p : writable) {
+        j << p.asString();
+    }
+    j.endList();
+    j.endObject();
+    j.endObject();
+
+    // cache files, where they are written (the first writable path), by directory
+    if (!writable.empty() && (writable.front() / "mir").exists()) {
+        std::vector<eckit::PathName> files;
+        std::vector<eckit::PathName> dirs;
+        (writable.front() / "mir").children(files, dirs);
+
+        for (const auto& d : dirs) {
+            j << d.baseName();
+            j.startObject();
+            j << "size" << eckit::cache::DiskCache::size(d);
+            j.endObject();
+        }
+    }
+    j.endObject();
+
+    j.endObject();
+    return out.str();
+}
+
+
+void LibMir::purgeCache() {
+    caching::InMemoryCacheBase::purgeAll();
+}
+
+
+void LibMir::removeCacheDir() {
+    if (const auto writable = cache_roots().writablePaths(); !writable.empty()) {
+        eckit::cache::DiskCache::remove(writable.front() / "mir");
+    }
+}
+
+
 std::string LibMir::homeUrl() {
     static std::string mirHomeUrl =
         eckit::LibResource<std::string, LibMir>("mir-home-url;$MIR_HOME_URL", "https://sites.ecmwf.int/repository/mir");
@@ -52,6 +128,12 @@ std::string LibMir::homeUrl() {
 bool LibMir::caching() {
     static bool mirCaching = eckit::LibResource<bool, LibMir>("mir-caching;$MIR_CACHING", true);
     return mirCaching;
+}
+
+
+bool LibMir::cacheThrowOnMiss() {
+    static const bool yes = eckit::Resource<bool>("$MIR_THROW_ON_CACHE_MISS;mirThrowOnCacheMiss", false);
+    return yes;
 }
 
 
@@ -72,17 +154,6 @@ const std::string& LibMir::gribSampleName() {
 }
 
 
-LibMir::grib_use_metkit_encoder LibMir::gribUseMetkitEncoder() {
-    static auto use = []() {
-        const std::string str("mir-grib-use-metkit-encoder;$MIR_GRIB_USE_METKIT_ENCODER");
-        const bool a = eckit::LibResource<bool, LibMir>(str, false);
-        const bool b = eckit::LibResource<bool, LibMir>(str, true);
-        return a != b ? UNDEFINED : (b ? DEFINED_TRUE : DEFINED_FALSE);
-    }();
-    return use;
-}
-
-
 eckit::PathName LibMir::configFile(config_file c) {
     using r = eckit::LibResource<std::string, LibMir>;
 
@@ -91,10 +162,9 @@ eckit::PathName LibMir::configFile(config_file c) {
         {r("mir-config-classes;$MIR_CONFIG_CLASSES", "~mir/etc/mir/classes.yaml")},
         {r("mir-config-grib-input;$MIR_CONFIG_GRIB_INPUT", "~mir/etc/mir/grib-input.yaml")},
         {r("mir-config-grib-output;$MIR_CONFIG_GRIB_OUTPUT", "~mir/etc/mir/grib-output.yaml")},
-        {r("mir-config-grids;$MIR_CONFIG_GRIDS", "~mir/etc/mir/grids.yaml")},
+        {r("mir-config-grid-type;$MIR_CONFIG_GRID_TYPE", "~mir/etc/mir/grid-type.yaml")},
         {r("mir-config-limiter;$MIR_CONFIG_LIMITER", "~mir/etc/mir/limiter.yaml")},
         {r("mir-config-lsm;$MIR_CONFIG_LSM", "~mir/etc/mir/lsm.yaml")},
-        {r("mir-config-netcdf;$MIR_CONFIG_NETCDF", "~mir/etc/mir/netcdf.yaml")},
         {r("mir-config-parameter-class;$MIR_CONFIG_PARAMETER_CLASS", "~mir/etc/mir/parameter-class.yaml")},
         {r("mir-config-parameters;$MIR_CONFIG_PARAMETERS", "~mir/etc/mir/parameters.yaml")},
         {r("mir-config-style;$MIR_CONFIG_STYLE", "~mir/etc/mir/style.yaml")},
@@ -130,7 +200,7 @@ std::string LibMir::cacheLoader(cache_loader l) {
     static const std::string loaders[]{
         {r("$MIR_LEGENDRE_LOADER;mirLegendreLoader", "mapped-memory")},
         {r("$MIR_MATRIX_LOADER;mirMatrixLoader", "file-io")},
-        {r("$MIR_POINT_SEARCH_LOADER;mirPointSearchLoader", "mapped-cache-file")},
+        {r("$MIR_POINT_SEARCH_LOADER;mirPointSearchLoader", "")},  // eckit::geo's, if empty
     };
 
     ASSERT(0 <= l && l < cache_loader::ALL_CACHE_LOADERS);
@@ -138,27 +208,10 @@ std::string LibMir::cacheLoader(cache_loader l) {
 }
 
 
-int LibMir::cacheSharedMemoryLoaderShmFlg() {
-    constexpr int shmflg = IPC_CREAT | 0600;
-
-#ifdef SHM_HUGETLB
-    // Prefer huge pages when the system has them reserved (SHM_HUGETLB): fewer page-table
-    // entries and fewer page faults for the many processes attaching to this same segment.
-    // The kernel rounds shmsize up to the huge-page boundary itself; fall back to regular
-    // pages if huge pages aren't available/reserved on this node.
-    static const bool hugetlb =
-        eckit::LibResource<bool, LibMir>("mir-shared-memory-loader-hugepages;$MIR_CACHE_SHM_HUGETLB", true);
-    return hugetlb ? (shmflg | SHM_HUGETLB) : shmflg;
-#else
-    return shmflg;
-#endif
-}
-
-
 const std::vector<std::string>& LibMir::postProcessKeys() {
     static const std::vector<std::string> defaults{
-        "accuracy", "bitmap",  "checkerboard", "compatibility", "edition", "filter",  "format",  "formula",
-        "frame",    "griddef", "latitudes",    "longitudes",    "nabla",   "packing", "pattern", "vod2uv",
+        "accuracy", "bitmap",    "checkerboard", "compatibility", "edition", "filter",  "format", "formula",
+        "frame",    "latitudes", "longitudes",   "nabla",         "packing", "pattern", "vod2uv",
     };
 
     static const auto& keys = instance().configuration().getStringVector("post-process", defaults);

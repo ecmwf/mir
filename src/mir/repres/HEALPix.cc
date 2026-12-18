@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/HEALPix.h"
@@ -20,7 +12,6 @@
 #include "eckit/types/FloatCompare.h"
 
 #include "mir/api/MIRJob.h"
-#include "mir/iterator/UnstructuredIterator.h"
 
 #include "eckit/spec/Custom.h"
 #include "mir/key/grid/GridPattern.h"
@@ -190,13 +181,18 @@ void HEALPix::fillMeshGen(util::MeshGeneratorParameters& params) const {
 }
 
 
-void HEALPix::fillSpec(CustomSpec& spec) const {
-    spec.set("grid", name());
+const eckit::geo::Grid& HEALPix::grid() const {
+    return *grid_;
+}
+
+
+std::string HEALPix::factory() const {
+    return "healpix";
 }
 
 
 void HEALPix::json(eckit::JSON& j) const {
-    static_cast<eckit::geo::Grid&>(*grid_).spec().json(j);
+    spec().json(j);
 }
 
 
@@ -207,12 +203,6 @@ void HEALPix::print(std::ostream& out) const {
 
 void HEALPix::validate(const MIRValuesVector& values) const {
     ASSERT_VALUES_SIZE_EQ_ITERATOR_COUNT("HEALPix", values.size(), numberOfPoints());
-}
-
-
-Iterator* HEALPix::iterator() const {
-    const auto& [lats, lons] = to_latlons();
-    return new iterator::UnstructuredIterator(lats, lons);
 }
 
 

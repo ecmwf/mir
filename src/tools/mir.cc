@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <memory>
@@ -32,6 +24,7 @@
 #include "mir/caching/matrix/MatrixLoader.h"
 #include "mir/data/Space.h"
 #include "mir/grib/BasicAngle.h"
+#include "mir/grib/Compatibility.h"
 #include "mir/grib/Packing.h"
 #include "mir/input/MIRInput.h"
 #include "mir/key/Area.h"
@@ -43,13 +36,12 @@
 #include "mir/lsm/NamedLSM.h"
 #include "mir/method/Method.h"
 #include "mir/method/fe/FiniteElement.h"
+#include "mir/method/knn/Pick.h"
 #include "mir/method/knn/distance/DistanceWeighting.h"
 #include "mir/method/knn/distance/DistanceWeightingWithLSM.h"
-#include "mir/method/knn/pick/Pick.h"
 #include "mir/method/nonlinear/NonLinear.h"
 #include "mir/output/MIROutput.h"
 #include "mir/param/ConfigurationWrapper.h"
-#include "mir/search/Tree.h"
 #include "mir/stats/Distribution.h"
 #include "mir/stats/Field.h"
 #include "mir/stats/Statistics.h"
@@ -60,10 +52,6 @@
 #include "mir/util/SpectralOrder.h"
 #include "mir/util/Trace.h"
 #include "mir/util/Types.h"
-
-#if mir_HAVE_PNG
-#include "mir/output/PNGOutput.h"
-#endif
 
 
 namespace mir {
@@ -79,7 +67,7 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<key::truncation::TruncationFactory>(
             "truncation", "Describes the intermediate truncation which the transform is performed from"));
         options_.push_back(new FactoryOption<key::intgrid::IntgridFactory>(
-            "intgrid", "Describes the intermediate grid which the transform is performed to"));
+            "intgrid", "Intermediate grid, of the spectral transform or of the grid to grid interpolation"));
 
         options_.push_back(new SimpleOption<bool>(
             "vod2uv",
@@ -93,7 +81,9 @@ struct MIR : MIRTool {
         //==============================================
         options_.push_back(new Separator("Interpolation"));
         options_.push_back(new FactoryOption<key::grid::GridPattern>(
-            "grid", "Interpolate to given grid (following a recognizable regular expression)"));
+            "grid",
+            "Interpolate to given grid (following a recognizable regular expression), or 'source' (spectral input "
+            "to the Gaussian grid of its truncation, gridded input as is)"));
         options_.push_back(new SimpleOption<size_t>("regular",
                                                     "Interpolate to the regular Gaussian grid N (regular_gg), with N "
                                                     "the number of parallels between pole and equator (N>=2)"));
@@ -155,8 +145,8 @@ struct MIR : MIRTool {
             "same", "Interpolate to the same grid type as the first GRIB message in file"));
         options_.push_back(new SimpleOption<bool>("filter", "Interpolation filter, keeping the same input grid type"));
 
-        options_.push_back(new FactoryOption<method::knn::pick::PickFactory>(
-            "nearest-method", "Neighbour picking method, used by k-nearest methods"));
+        options_.push_back(new FactoryOption<method::knn::Pick>("nearest-method",
+                                                                "Neighbour picking method, used by k-nearest methods"));
         options_.push_back(new SimpleOption<size_t>(
             "nclosest", "Number of points neighbours to weight (k), used by k-nearest methods"));
         options_.push_back(new SimpleOption<double>(
@@ -186,7 +176,8 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<eckit::linalg::LinearAlgebraDense>(
             "sparse-backend",
             "Linear algebra sparse backend (default '" + eckit::linalg::LinearAlgebraSparse::backend().name() + "')"));
-        options_.push_back(new FactoryOption<search::TreeFactory>("point-search-trees", "k-d tree control"));
+        options_.push_back(new SimpleOption<std::string>(
+            "point-search-trees", "k-d tree storage (eckit::geo loader, e.g. memory or mapped-file)"));
 
         options_.push_back(new SimpleOption<std::string>("mesh-generator", "Mesh generator"));
         options_.push_back(new SimpleOption<bool>("mesh-cell-centres", "Calculate mesh cell centres"));
@@ -298,8 +289,6 @@ struct MIR : MIRTool {
 
         //==============================================
         options_.push_back(new Separator("Unstructured grids"));
-        options_.push_back(
-            new SimpleOption<eckit::PathName>("griddef", "GRIB file with latitude/longitude pairs (output)"));
         options_.push_back(new SimpleOption<eckit::PathName>("latitudes", "GRIB file with latitudes (output)"));
         options_.push_back(new SimpleOption<eckit::PathName>("longitudes", "GRIB file with longitudes (output)"));
 
@@ -309,8 +298,6 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<grib::Packing>("packing", "GRIB packing method"));
         options_.push_back(new SimpleOption<size_t>("edition", "GRIB edition number"));
 
-        options_.push_back(
-            new SimpleOption<bool>("grib-use-metkit-encoder", "GRIB output using metkit encoder, default false"));
         options_.push_back(new SimpleOption<std::string>(
             "grib-packing-gridded", "GRIB default gridded packing, on gridded/spectral conversions"));
         options_.push_back(new SimpleOption<std::string>(
@@ -321,6 +308,8 @@ struct MIR : MIRTool {
             new SimpleOption<bool>("grib-edition-conversion", "GRIB edition conversion on packing changes"));
 
         options_.push_back(new SimpleOption<bool>("delete-local-definition", "Remove GRIB local extension"));
+        options_.push_back(new FactoryOption<grib::Compatibility>(
+            "compatibility", "GRIB output compatibilities of production, '/'-separated"));
 
         options_.push_back(new FactoryOption<grib::BasicAngle>(
             "basic-angle", "GRIB basic angle and subdivisions (bounding box and grid increments, default 'decimal')"));
@@ -378,15 +367,14 @@ struct MIR : MIRTool {
                 new SimpleOption<std::string>("dump-plan-file", "Write plan to file (before plan execution)"));
             options_.push_back(new SimpleOption<std::string>("dump-statistics-file",
                                                              "Write statistics to file (after plan execution)"));
+            options_.push_back(new SimpleOption<std::string>(
+                "dump-action-plan-file", "Write plan actions to file, as a JSON list (before plan execution)"));
+            options_.push_back(new SimpleOption<std::string>(
+                "dump-grid-plan-file", "Write plan grids to file, as a JSON list (after plan execution, not dryrun)"));
             options_.push_back(new SimpleOption<bool>("dont-compress-plan", "Don't compress plan"));
             options_.push_back(new FactoryOption<output::MIROutputFactory>("format", "Output format"));
             options_.push_back(
                 new SimpleOption<bool>("reset-missing-values", "Use first encoded value to set missing value"));
-#if mir_HAVE_PNG
-            options_.push_back(
-                new FactoryOption<output::PNGEncoderFactory>("png-output-encoder", "PNG output encoder"));
-            options_.push_back(new VectorOption<double>("png-output-minmax", "PNG output minimum/maximum", 2));
-#endif
         }
     }
 

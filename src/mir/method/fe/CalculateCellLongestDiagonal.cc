@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/fe/CalculateCellLongestDiagonal.h"
@@ -34,7 +26,6 @@ CalculateCellLongestDiagonal::CalculateCellLongestDiagonal(std::string name, boo
 
 double CalculateCellLongestDiagonal::operator()(atlas::Mesh& mesh, bool include_virtual_points) const {
     using atlas::idx_t;
-    using atlas::PointXYZ;
 
     bool recompute = force_recompute_ || !mesh.metadata().has(name_);
 
@@ -74,7 +65,7 @@ double CalculateCellLongestDiagonal::operator()(atlas::Mesh& mesh, bool include_
             // (combinations of ni in [0, nb_cols[ and nj in [ni+1, nb_cols[)
             for (idx_t ni = 0; ni < nb_cols; ++ni) {
                 auto i = connectivity(e, ni);
-                P[ni].assign(coords(i, 0), coords(i, 1), coords(i, 2));
+                P[ni]  = {coords(i, 0), coords(i, 1), coords(i, 2)};
             }
 
             for (idx_t ni = 0; ni < nb_cols - 1; ++ni) {

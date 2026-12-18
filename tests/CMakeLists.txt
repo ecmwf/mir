@@ -1,7 +1,9 @@
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
+
 
 # Setup cache directory
 set(MIR_CACHE_PATH "${CMAKE_CURRENT_BINARY_DIR}/cache")
-file(REMOVE_RECURSE "${MIR_CACHE_PATH}")
 file(COPY cache DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 
 # Set testing environment
@@ -34,14 +36,17 @@ function(target_from_path path out_var)
     set(${out_var} "${result}" PARENT_SCOPE)
 endfunction()
 
-# ecCodes really doesn't build tools, so disabling testing is required
 if(eccodes_HAVE_BUILD_TOOLS)
-    add_subdirectory(assertions)
     add_subdirectory(tool)
 else()
-    message(WARNING "${PROJECT_NAME}: assertions/ and tool/ tests require ecCodes option BUILD_TOOLS, tests disabled")
+    message(WARNING "${PROJECT_NAME}: tool/ tests require ecCodes option BUILD_TOOLS, tests disabled")
 endif()
 
 
-add_subdirectory(plans)
+add_subdirectory(action)
+add_subdirectory(api)
+add_subdirectory(interpolation)
+add_subdirectory(regressions)
+add_subdirectory(repres)
+add_subdirectory(stats)
 add_subdirectory(unit)

@@ -1,21 +1,18 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <iosfwd>
+#include <memory>
 
 #include "mir/action/plan/ActionGraph.h"
 
+
+namespace eckit {
+class JSON;
+}
 
 namespace mir {
 namespace api {
@@ -23,6 +20,9 @@ class MIRWatcher;
 }
 namespace action {
 class Action;
+}
+namespace repres {
+class RepresentationHandle;
 }
 }  // namespace mir
 
@@ -64,6 +64,15 @@ public:
 
     void dump(std::ostream&, size_t depth) const;
 
+    /// Action (spec) and the following, as a JSON list [action, [nodes...]]
+    void json(eckit::JSON&) const;
+
+    /// Grid (spec) after executing, and the following, as a JSON list [grid, [nodes...]] (see recordGrids)
+    void json_grids(eckit::JSON&) const;
+
+    /// Record the grid after executing, and the following
+    void recordGrids();
+
     void notifyFailure(std::exception&, const Action&, api::MIRWatcher*, bool& rethrow) const;
 
     // -- Overridden methods
@@ -98,6 +107,10 @@ private:
     const Action& action_;
     ActionGraph graph_;
     api::MIRWatcher* watcher_;  // Just a reference, do not own
+
+    /// Grid after executing, if recording (a node executes once per graph execution, so no locking)
+    mutable std::unique_ptr<repres::RepresentationHandle> representation_;
+    bool recordGrid_ = false;
 
     // -- Methods
     // None

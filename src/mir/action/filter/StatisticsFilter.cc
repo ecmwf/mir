@@ -1,19 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/StatisticsFilter.h"
 
 #include <sstream>
 
+#include "eckit/log/JSON.h"
 #include "eckit/utils/StringTools.h"
 
 #include "mir/action/context/Context.h"
@@ -30,10 +23,10 @@ StatisticsFilter::StatisticsFilter(const param::MIRParametrisation& param) : Act
     std::string which;
     param.get("which-statistics", which);
 
-    std::string statistics = "scalar";
-    ASSERT(param.get(which + "-statistics", statistics) || param.get("statistics", statistics));
+    names_ = "scalar";
+    ASSERT(param.get(which + "-statistics", names_) || param.get("statistics", names_));
 
-    auto stats(eckit::StringTools::split("/", statistics));
+    auto stats(eckit::StringTools::split("/", names_));
     statistics_.reserve(stats.size());
 
     for (auto& s : stats) {
@@ -67,6 +60,12 @@ bool StatisticsFilter::sameAs(const Action& other) const {
     }
 
     return true;
+}
+
+
+void StatisticsFilter::json(eckit::JSON& j) const {
+    j << "statistics" << names_;
+    j << "precision" << precision_;
 }
 
 

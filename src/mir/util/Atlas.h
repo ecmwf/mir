@@ -1,28 +1,8 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
-
-// #include <string>
-// #include <vector>
-
-// #include "eckit/config/LocalConfiguration.h"
-// #include "eckit/geometry/Point2.h"
-// #include "eckit/geometry/Point3.h"
-// #include "eckit/geometry/SphereT.h"
-// #include "eckit/utils/Hash.h"
-
-// #include "mir/api/mir_config.h"
-// #include "mir/util/Types.h"
 
 #include "atlas/functionspace.h"
 #include "atlas/grid.h"
@@ -47,16 +27,4 @@
 #include "atlas/trans/LegendreCacheCreator.h"
 #include "atlas/trans/Trans.h"
 #include "atlas/util/Config.h"
-#include "atlas/util/Earth.h"
-#include "atlas/util/GaussianLatitudes.h"
 #include "atlas/util/Point.h"
-#include "atlas/util/Rotation.h"
-
-
-namespace mir::util {
-
-
-using atlas::util::Earth;
-
-
-}  // namespace mir::util

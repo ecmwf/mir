@@ -1,28 +1,18 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
-#include <memory>
+#include <string>
 
 #include "mir/method/MethodWeighted.h"
+#include "mir/method/knn/Pick.h"
 
 
 namespace mir::method::knn {
 namespace distance {
 class DistanceWeighting;
-}
-namespace pick {
-class Pick;
 }
 }  // namespace mir::method::knn
 
@@ -32,7 +22,8 @@ namespace mir::method::knn {
 
 class KNearestNeighbours : public MethodWeighted {
 public:
-    explicit KNearestNeighbours(const param::MIRParametrisation&);
+    /// Of nearestMethod, unless of the parametrisation (nearest-method)
+    KNearestNeighbours(const param::MIRParametrisation&, const std::string& nearestMethod);
 
     ~KNearestNeighbours() override;
 
@@ -40,24 +31,25 @@ public:
 
 protected:
     void assemble(util::MIRStatistics&, WeightMatrix&, const repres::Representation& in,
-                  const repres::Representation& out, const pick::Pick& pick, const distance::DistanceWeighting&) const;
+                  const repres::Representation& out, const distance::DistanceWeighting&) const;
 
     void assemble(util::MIRStatistics&, WeightMatrix&, const repres::Representation& in,
                   const repres::Representation& out) const override;
 
     bool sameAs(const Method&) const override = 0;
+    void json(eckit::JSON&) const override;
 
 private:
-    void json(eckit::JSON&) const override;
     void print(std::ostream&) const override;
 
     const char* type() const override = 0;
     int version() const override;
 
-    virtual const pick::Pick& pick() const                               = 0;
     virtual const distance::DistanceWeighting& distanceWeighting() const = 0;
 
     WeightMatrix::Check validateMatrixWeights() const override;
+
+    const Pick pick_;
 };
 
 

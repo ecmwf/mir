@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/MultiStreamInput.h"
@@ -52,15 +44,14 @@ data::MIRField MultiStreamInput::field() const {
 
 
 bool MultiStreamInput::next() {
-    if (!streams_.empty()) {
-        streams_.pop_front();
+    // the streams in turn, each until exhausted
+    for (; !streams_.empty(); streams_.pop_front()) {
+        if (streams_.front()->next()) {
+            return true;
+        }
     }
 
-    if (streams_.empty()) {
-        return false;
-    }
-
-    return streams_.front()->next() || next();
+    return false;
 }
 
 

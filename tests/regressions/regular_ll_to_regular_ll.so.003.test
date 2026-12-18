@@ -1,0 +1,26 @@
+# MIR-513
+# input
+packingType=grid_ieee.grib2
+# post-process
+--packing=so
+# action-plan
+[{"type":"set","packing":"second-order","accuracy":32}]
+# grid-plan
+[{"area":[3,0,0,3],"grid":[1,1]},{"area":[3,0,0,3],"grid":[1,1]}]
+# grib_get
+packingType=grid_second_order
+edition=2
+bitsPerValue=32
+gridType=regular_ll
+numberOfDataPoints=16
+Ni=4
+Nj=4
+latitudeOfFirstGridPointInDegrees=3
+longitudeOfFirstGridPointInDegrees=0
+latitudeOfLastGridPointInDegrees=0
+longitudeOfLastGridPointInDegrees=3
+iDirectionIncrementInDegrees=1
+jDirectionIncrementInDegrees=1
+iScansNegatively=0
+jScansPositively=0
+shapeOfTheEarth=6

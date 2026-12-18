@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/GribInput.h"
@@ -28,18 +20,18 @@
 #include "eckit/io/StdFile.h"
 #include "eckit/serialisation/HandleStream.h"
 #include "eckit/types/FloatCompare.h"
-#include "eckit/types/Fraction.h"
 
 #include "mir/config/LibMir.h"
 #include "mir/data/MIRField.h"
 #include "mir/grib/Config.h"
-#include "mir/input/GriddefInput.h"
+#include "mir/param/GridSpecParametrisation.h"
 #include "mir/repres/Representation.h"
+#include "mir/util/Angles.h"
 #include "mir/util/CheckDuplicatePoints.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Grib.h"
 #include "mir/util/Log.h"
-#include "mir/util/LongitudeDouble.h"
+#include "mir/util/MissingValue.h"
 #include "mir/util/Mutex.h"
 #include "mir/util/ValueMap.h"
 #include "mir/util/Wind.h"
@@ -187,6 +179,24 @@ public:
 */
 
 
+/// Geometry decoded by ecCodes into a gridSpec, instead of by GRIB keys; not cached, so it can be switched in-process
+bool is_load_with_gridspec() {
+    return eckit::Resource<bool>("$MIR_GRIDSPEC_GRIB_INPUT", false);
+}
+
+
+bool has_pl_zeros(grib_handle* h) {
+    size_t size = 0;
+    if (codes_get_size(h, "pl", &size) != CODES_SUCCESS || size == 0) {
+        return false;
+    }
+
+    std::vector<long> pl(size);
+    GRIB_CALL(codes_get_long_array(h, "pl", pl.data(), &size));
+    return std::find(pl.begin(), pl.end(), 0) != pl.end();
+}
+
+
 void wrongly_encoded_grib(const std::string& msg, bool alwaysAbort = false) {
     static bool abortIfWronglyEncodedGRIB = eckit::Resource<bool>("$MIR_ABORT_IF_WRONGLY_ENCODED_GRIB", false);
 
@@ -303,20 +313,23 @@ static const char* get_key(const std::string& name, grib_handle* h) {
         {"proj", "projTargetString"},
         {"projSource", "projSourceString"},
 
+
         {"order", "orderingConvention", is("gridType", "healpix")},
 
         // This will be just called for has()
         {
             "gridded",
             "Nx",
-            _or(_or(_or(is("gridType", "polar_stereographic"), is("gridType", "lambert_azimuthal_equal_area")),
-                    is("gridType", "lambert")),
-                is("gridType", "space_view")),
+            _or(_or(_or(_or(_or(is("gridType", "polar_stereographic"), is("gridType", "lambert_azimuthal_equal_area")),
+                            is("gridType", "lambert")),
+                        is("gridType", "lambert_lam")),
+                    is("gridType", "space_view")),
+                is("gridType", "albers")),
         },
         {
             "gridded",
             "Ni",
-            is("gridType", "triangular_grid"),
+            _or(is("gridType", "triangular_grid"), is("gridType", "transverse_mercator")),
         },
         {
             "gridded",
@@ -477,7 +490,8 @@ static ProcessingT<double>* longitudeOfLastGridPointInDegrees_fix_for_global_red
                     std::unique_ptr<ProcessingT<double>> precision_in_degrees(angular_precision());
                     ASSERT(precision_in_degrees->eval(h, eps));
 
-                    eckit::Fraction Lon2_expected(360L * (plMax - 1L), plMax);
+                    const auto Lon2_expected =
+                        LONGITUDE_GLOBE * static_cast<double>(plMax - 1) / static_cast<double>(plMax);
 
                     if (!eckit::types::is_approximately_equal<double>(Lon2, Lon2_expected, eps)) {
 
@@ -521,7 +535,7 @@ static ProcessingT<double>* iDirectionIncrementInDegrees_fix_for_periodic_regula
         GRIB_CALL(codes_get_long(h, "Ni", &Ni));
         ASSERT(Ni > 0);
 
-        Lon2 = LongitudeDouble(Lon2).normalise(Lon1).value();
+        Lon2 = util::normalise_longitude(Lon2, Lon1);
         ASSERT(Lon2 >= Lon1);
 
         // angles are within +-1/2 precision, so (Lon2 - Lon1 + we) uses factor 3*1/2
@@ -530,8 +544,8 @@ static ProcessingT<double>* iDirectionIncrementInDegrees_fix_for_periodic_regula
         ASSERT(precision_in_degrees->eval(h, eps));
         eps *= 1.5;
 
-        auto Nid     = static_cast<double>(Ni);
-        double globe = LongitudeDouble::GLOBE.value();
+        auto Nid         = static_cast<double>(Ni);
+        const auto globe = LONGITUDE_GLOBE;
         if (eckit::types::is_approximately_equal(Lon2 - Lon1 + we, globe, eps)) {
             we = globe / Nid;
         }
@@ -720,13 +734,6 @@ data::MIRField GribInput::field() const {
         }
     }
 
-    long earthIsOblate = 0;
-    if (GRIB_GET(codes_get_long(grib_, "earthIsOblate", &earthIsOblate))) {
-        if (earthIsOblate != 0) {
-            wrongly_encoded_grib("GribInput: only spherical earth supported (earthIsOblate != 0)");
-        }
-    }
-
     size_t values_size = 0;
     GRIB_CALL(codes_get_size(grib_, "values", &values_size));
 
@@ -750,7 +757,7 @@ data::MIRField GribInput::field() const {
     long numberOfMissingValues = 0;
     GRIB_GET(codes_get_long(grib_, "numberOfMissingValues", &numberOfMissingValues));
     if (numberOfMissingValues == 0) {
-        grib_get_unique_missing_value(values, missingValue);
+        missingValue = util::unique_missing_value(values, missingValue, *this);
     }
 
     // If grib has a 0-containing pl array, add missing values in their place
@@ -781,7 +788,7 @@ data::MIRField GribInput::field() const {
             if (missingValuesPresent == 0) {
                 Log::debug() << "GribInput: introducing missing values (setting bitmap)" << std::endl;
                 missingValuesPresent = 1;
-                grib_get_unique_missing_value(values, missingValue);
+                missingValue         = util::unique_missing_value(values, missingValue, *this);
             }
 
             // pl array: insert entries in place of zeros
@@ -825,7 +832,7 @@ data::MIRField GribInput::field() const {
 
     data::MIRField field(cache_, missingValuesPresent != 0, missingValue);
 
-    field.representation()->reorder(values);  // to canonical ordering
+    field.representation()->reorderToCanonical(values);
     field.update(values, 0);
     field.validate();
 
@@ -844,7 +851,11 @@ grib_handle* GribInput::gribHandle(size_t which) const {
 bool GribInput::has(const std::string& name) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
-    if (static const std::string LL{"latitudes/longitudes"}; name == LL) {
+    if (param_ && param_->has(name)) {
+        return true;
+    }
+
+    if (const std::string LL{"latitudes/longitudes"}; name == LL) {
         ASSERT(latitudes_.size() == longitudes_.size());
         return !latitudes_.empty();
     }
@@ -863,6 +874,10 @@ bool GribInput::has(const std::string& name) const {
 
 bool GribInput::get(const std::string& name, bool& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
+
+    if (param_ && param_->get(name, value)) {
+        return true;
+    }
 
     ASSERT(grib_ != nullptr);
     const auto* key = get_key(name, grib_);
@@ -903,6 +918,10 @@ bool GribInput::get(const std::string& name, int& value) const {
 bool GribInput::get(const std::string& name, long& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
+    if (param_ && param_->get(name, value)) {
+        return true;
+    }
+
     ASSERT(grib_ != nullptr);
     const std::string key = get_key(name, grib_);
     if (key.empty()) {
@@ -940,6 +959,10 @@ bool GribInput::get(const std::string& name, float& value) const {
 
 bool GribInput::get(const std::string& name, double& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
+
+    if (param_ && param_->get(name, value)) {
+        return true;
+    }
 
     ASSERT(name != "grid");
 
@@ -980,6 +1003,10 @@ bool GribInput::get(const std::string& /*name*/, std::vector<int>& /*value*/) co
 
 bool GribInput::get(const std::string& name, std::vector<long>& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
+
+    if (param_ && param_->get(name, value)) {
+        return true;
+    }
 
     ASSERT(grib_ != nullptr);
     const auto* key = get_key(name, grib_);
@@ -1046,7 +1073,30 @@ bool GribInput::get(const std::string& name, std::vector<float>& value) const {
 bool GribInput::get(const std::string& name, std::string& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
+    // the message classifies its grid (selecting the representation and grid type rules), the grid describes it
+    if (param_ && name != "gridType" && param_->get(name, value)) {
+        return true;
+    }
+
     ASSERT(grib_ != nullptr);
+
+    // gridSpec (ecCodes, by eckit::geo), if the grid is supported
+    if (name == "gridSpec") {
+        size_t length = 0;
+        if (codes_get_length(grib_, "gridSpec", &length) != CODES_SUCCESS) {
+            return false;
+        }
+
+        std::string spec(length, '\0');
+        if (codes_get_string(grib_, "gridSpec", spec.data(), &length) != CODES_SUCCESS) {
+            return false;
+        }
+
+        spec.resize(std::strlen(spec.c_str()));
+        value = spec;
+        return !value.empty();
+    }
+
     const auto* key = get_key(name, grib_);
 
     ASSERT(key != nullptr);
@@ -1087,6 +1137,10 @@ bool GribInput::get(const std::string& name, std::string& value) const {
 bool GribInput::get(const std::string& name, std::vector<double>& value) const {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
+    if (param_ && param_->get(name, value)) {
+        return true;
+    }
+
     ASSERT(grib_ != nullptr);
     const auto* key = get_key(name, grib_);
 
@@ -1102,7 +1156,7 @@ bool GribInput::get(const std::string& name, std::vector<double>& value) const {
         {"grid", vector_double({"xDirectionGridLengthInMetres", "yDirectionGridLengthInMetres"}),
          is("gridType", "lambert_azimuthal_equal_area")},
         {"grid", vector_double({"DxInMetres", "DyInMetres"}),
-         _or(is("gridType", "lambert"), is("gridType", "polar_stereographic"))},
+         _or(_or(is("gridType", "lambert"), is("gridType", "lambert_lam")), is("gridType", "polar_stereographic"))},
         {"grid", vector_double({"DiInMetres", "DjInMetres"}), is("gridType", "mercator")},
         {"grid", vector_double({"dx", "dy"}), is("gridType", "space_view")},
         {"rotation", vector_double({"latitudeOfSouthernPoleInDegrees", "longitudeOfSouthernPoleInDegrees"}),
@@ -1153,6 +1207,7 @@ bool GribInput::handle(grib_handle* h) {
 
     FieldParametrisation::reset();
     cache_.reset();
+    param_.reset();
 
     codes_handle_delete(grib_);
     grib_ = h;
@@ -1160,6 +1215,12 @@ bool GribInput::handle(grib_handle* h) {
     if (h != nullptr) {
         long value = 0;
         GRIB_CALL(codes_get_long(h, "7777", &value));
+
+        // geometry by gridSpec, if ecCodes describes the grid (otherwise, by GRIB keys) as decoded: rows of pl 0 are
+        // decoded with missing values (see field), a grid other than the message's
+        if (std::string spec; is_load_with_gridspec() && !has_pl_zeros(h) && get("gridSpec", spec)) {
+            param_ = std::make_unique<const param::GridSpecParametrisation>(spec);
+        }
 
         // apply user-defined fixes, if any
         static const grib::Config config(LibMir::configFile(LibMir::config_file::GRIB_INPUT), false);
@@ -1175,73 +1236,53 @@ bool GribInput::handle(grib_handle* h) {
 void GribInput::setAuxiliaryInformation(const util::ValueMap& map) {
     util::lock_guard<util::recursive_mutex> lock(mutex_);
 
-    auto griddef    = map.find("griddef") != map.end();
-    auto latitudes  = map.find("latitudes") != map.end();
-    auto longitudes = map.find("longitudes") != map.end();
+    const auto latitudes  = map.find("latitudes");
+    const auto longitudes = map.find("longitudes");
 
-    if (latitudes != longitudes) {
+    if ((latitudes == map.end()) != (longitudes == map.end())) {
         throw exception::UserError("GribInput: 'latitudes'/'longitudes' must be used together");
     }
 
-    if (latitudes && griddef) {
-        throw exception::UserError("GribInput: 'latitudes'/'longitudes' cannot be used with 'griddef'");
+    if (latitudes == map.end()) {
+        if (map.find("griddef") != map.end()) {
+            throw exception::UserError("GribInput: 'griddef' unsupported, use 'latitudes'/'longitudes' or a gridSpec");
+        }
+        return;
     }
 
-    if (latitudes) {
-        auto load = [](const std::string& path, std::vector<double>& values) {
-            Log::debug() << "Loading auxilary file '" << path << "'" << std::endl;
-            eckit::AutoStdFile f(path);
+    // not by GribFileInput, as these files are of unstructured grids too (a loop)
+    auto load = [](const std::string& path, std::vector<double>& values) {
+        Log::debug() << "GribInput: loading '" << path << "'" << std::endl;
 
-            grib_handle* h = nullptr;
+        eckit::AutoStdFile f(path);
 
-            // We cannot use GribFileInput to read these files, because lat/lon files are also
-            // has grid_type = triangular_grid, and we will create a loop
+        int e = 0;
+        std::unique_ptr<codes_handle, decltype(&codes_handle_delete)> h(codes_grib_handle_new_from_file(nullptr, f, &e),
+                                                                        &codes_handle_delete);
+        grib_call(e, path.c_str());
 
-            try {
-                int e = 0;
-                h     = codes_grib_handle_new_from_file(nullptr, f, &e);
-                grib_call(e, path.c_str());
+        size_t values_size = 0;
+        GRIB_CALL(codes_get_size(h.get(), "values", &values_size));
 
-                size_t values_size = 0;
-                GRIB_CALL(codes_get_size(h, "values", &values_size));
+        size_t size = values_size;
+        values.resize(values_size);
+        GRIB_CALL(codes_get_double_array(h.get(), "values", values.data(), &size));
 
-                size_t size = values_size;
-                values.resize(values_size);
-                GRIB_CALL(codes_get_double_array(h, "values", values.data(), &size));
+        if (values_size != size) {
+            wrongly_encoded_grib("GribInput: inconsistent encoding of 'values' size (" + std::to_string(values_size) +
+                                     ") and array length (" + std::to_string(size) + ")",
+                                 true);
+        }
 
-                if (values_size != size) {
-                    wrongly_encoded_grib("GribInput: inconsistent encoding of 'values' size (" +
-                                             std::to_string(values_size) + ") and array length (" +
-                                             std::to_string(size) + ")",
-                                         true);
-                }
+        long missingValuesPresent = 0;
+        GRIB_CALL(codes_get_long(h.get(), "missingValuesPresent", &missingValuesPresent));
+        ASSERT(!missingValuesPresent);
+    };
 
-                long missingValuesPresent = 0;
-                GRIB_CALL(codes_get_long(h, "missingValuesPresent", &missingValuesPresent));
-                ASSERT(!missingValuesPresent);
+    load(latitudes->second, latitudes_);
+    load(longitudes->second, longitudes_);
 
-                codes_handle_delete(h);
-            }
-            catch (...) {
-                codes_handle_delete(h);
-                throw;
-            }
-        };
-
-        load(map.at("latitudes"), latitudes_);
-        load(map.at("longitudes"), longitudes_);
-
-        util::check_duplicate_points("GribInput: auxilary latitudes/longitudes", latitudes_, longitudes_);
-    }
-
-    if (griddef) {
-        std::string path = map.at("griddef");
-        Log::debug() << "Loading auxilary file '" << path << "'" << std::endl;
-
-        GriddefInput::load(path, latitudes_, longitudes_);
-
-        util::check_duplicate_points("GribInput: " + path, latitudes_, longitudes_);
-    }
+    util::check_duplicate_points("GribInput: latitudes/longitudes", latitudes_, longitudes_);
 }
 
 

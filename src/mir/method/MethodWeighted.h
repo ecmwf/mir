@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -91,8 +83,11 @@ protected:
     void addNonLinearTreatment(const nonlinear::NonLinear*);
     void setSolver(const solver::Solver*);
     void setReorderRows(const std::string& name) { reorderRows_ = name; }
-    void setReorderCols(const std::string& name) { reorderRows_ = name; }
+    void setReorderCols(const std::string& name) { reorderCols_ = name; }
     double poleDisplacement() const { return poleDisplacement_; }
+
+    /// The pole displacement of the points of a representation including a pole, otherwise none (see util::LonLatToXYZ)
+    double poleDisplacement(const repres::Representation&) const;
 
     // -- Overridden methods
 

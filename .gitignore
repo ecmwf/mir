@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
+
 *.autosave
 *.back
 *.old
@@ -21,3 +24,7 @@ python/**/*.cpp
 python/**/*.c
 python/**/__pycache__
 python/**/*.cpython-*
+
+# Rust
+rust/target/
+rust/Cargo.lock

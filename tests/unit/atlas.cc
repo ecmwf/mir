@@ -1,23 +1,16 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <memory>
 #include <ostream>
+#include <variant>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/testing/Test.h"
 #include "eckit/types/FloatCompare.h"
 
 #include "mir/key/grid/Grid.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/latlon/RegularLL.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Domain.h"
@@ -159,17 +152,15 @@ CASE("MIR-374") {
             Handle repr = Grid::lookup(name).representation();
             Handle crop = repr->croppedRepresentation(domain);
 
-            std::unique_ptr<repres::Iterator> it(crop->iterator());
-            ASSERT(it->next());
-            PointLatLon p = it->pointUnrotated();
+            const auto p = std::get<PointLonLat>(crop->canonicalGridUnrotated().first_point());
             log << p << std::endl;
 
             auto grid            = crop->atlasGrid();
             atlas::PointLonLat q = *(grid.lonlat().begin());
 
             log << "Compare p=" << p << " with q=" << q << std::endl;
-            EXPECT(eckit::types::is_approximately_equal(p.lat().value(), q.lat(), eps));
-            EXPECT(eckit::types::is_approximately_equal(p.lon().value(), q.lon(), eps));
+            EXPECT(eckit::types::is_approximately_equal(p.lat(), q.lat(), eps));
+            EXPECT(eckit::types::is_approximately_equal(p.lon(), q.lon(), eps));
         }
     }
 

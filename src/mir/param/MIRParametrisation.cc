@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/param/MIRParametrisation.h"
@@ -42,9 +34,44 @@ const MIRParametrisation& MIRParametrisation::fieldParametrisation() const {
 }
 
 
+bool MIRParametrisation::get(const std::string& name, long long& value) const {
+    if (long v = 0; get(name, v)) {
+        value = v;  // widening conversion, always representable
+        return true;
+    }
+    return false;
+}
+
+
 bool MIRParametrisation::get(const std::string& name, size_t& value) const {
     if (long v = 0; get(name, v)) {
         value = eckit::into_unsigned(v);
+        return true;
+    }
+    return false;
+}
+
+
+bool MIRParametrisation::get(const std::string& name, std::vector<bool>& value) const {
+    if (std::vector<long> v; get(name, v)) {
+        value.clear();
+        value.reserve(v.size());
+        for (const auto& l : v) {
+            value.emplace_back(l != 0);
+        }
+        return true;
+    }
+    return false;
+}
+
+
+bool MIRParametrisation::get(const std::string& name, std::vector<long long>& value) const {
+    if (std::vector<long> v; get(name, v)) {
+        value.clear();
+        value.reserve(v.size());
+        for (const auto& l : v) {
+            value.emplace_back(l);
+        }
         return true;
     }
     return false;
@@ -63,26 +90,5 @@ bool MIRParametrisation::get(const std::string& name, std::vector<size_t>& value
     return false;
 }
 
-bool MIRParametrisation::get(const std::string& name, long long& value) const {
-    if (long v = 0; get(name, v)) {
-        ASSERT(v >= 0);
-        value = v;
-        return true;
-    }
-    return false;
-}
-
-
-bool MIRParametrisation::get(const std::string& name, std::vector<long long>& value) const {
-    if (std::vector<long> v; get(name, v)) {
-        value.clear();
-        value.reserve(v.size());
-        for (const auto& l : v) {
-            value.emplace_back(l);
-        }
-        return true;
-    }
-    return false;
-}
 
 }  // namespace mir::param

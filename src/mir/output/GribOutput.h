@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -17,6 +9,11 @@
 
 struct grib_info;
 struct grib_handle;
+
+
+namespace eckit {
+struct Timing;
+}
 
 
 namespace mir::grib {
@@ -42,10 +39,10 @@ public:
     virtual size_t interpolated() const;
     virtual size_t saved() const;
 
+    // -- Class methods
+
     static const grib::Config& config();
     static param::MIRParametrisation* make_parametrised_config(const param::MIRParametrisation&);
-
-    bool do_save_with_metkit(const param::MIRParametrisation&);
 
 protected:
     // -- Methods
@@ -62,7 +59,8 @@ private:
 
     virtual void out(const void* message, size_t length, bool interpolated) = 0;
 
-    size_t save_with_metkit(const param::MIRParametrisation&, context::Context&);
+    /// Write an encoded (interpolated) message, checked, returning its size
+    size_t write(grib_handle*, eckit::Timing&);
 
     // -- Overridden methods
 
@@ -72,6 +70,7 @@ private:
     size_t set(const param::MIRParametrisation&, context::Context&) override;
     bool sameParametrisation(const param::MIRParametrisation&, const param::MIRParametrisation&) const override;
     bool printParametrisation(std::ostream&, const param::MIRParametrisation&) const override;
+    void jsonParametrisation(eckit::JSON&, const param::MIRParametrisation&) const override;
     void prepare(const param::MIRParametrisation&, action::ActionPlan&, MIROutput&) override;
 };
 

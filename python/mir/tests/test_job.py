@@ -1,16 +1,16 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
 
+
+import json
+from pathlib import Path
 
 import pytest
 
+import mir
 from mir import Job
+
+TEST_DIR = Path(__file__).parent
 
 
 def test_key():
@@ -29,11 +29,11 @@ def test_key():
 def test_value_bool():
     j = Job(key=True)
     assert j.json == Job(key=True).json
-    assert j.json == '{"key":1}'
+    assert j.json == '{"key":true}'
 
     j.set("key", False)
     assert j.json == Job(key=False).json
-    assert j.json == '{"key":0}'
+    assert j.json == '{"key":false}'
 
 
 def test_value_dict():
@@ -56,9 +56,12 @@ def test_value_dict_set_grid_and_interpolation_yaml():
     j.set("grid", dict(grid="H16", order="nested"))
     assert j.json == '{"grid":"{grid: H16, order: nested}"}'
 
+    # the interpolation spec sets the interpolation (type) and its options (as the complete spec)
     j = Job()
-    j.set("interpolation", dict(type="nearest-neighbour", nclosest=5))
-    assert j.json == '{"interpolation":"{nclosest: 5, type: nearest-neighbour}"}'
+    j.set("interpolation", dict(type="k-nearest", nclosest=5, nearest_method="nclosest"))
+    settings = json.loads(j.json)
+    assert settings["interpolation"] == "k-nearest"
+    assert settings["nclosest"] == 5
 
 
 def test_value_str():
@@ -93,6 +96,24 @@ def test_value_float():
     j.set("key", -1e9)
     assert j.json == Job(key=-1e9).json
     assert j.json == '{"key":-1e+09}'
+
+
+
+def test_plan_json():
+    path = str(TEST_DIR / "o96.grib2")
+    job = Job(grid=[2, 2], accuracy=12, dryrun=True, dump_grid_plan_file="/dev/null")  # dryrun, dump: not affecting
+
+    # one plan per message (consuming the input)
+    (actions,) = map(json.loads, job.action_plan_json(mir.GribFileInput(path)))
+    assert actions[0]["type"] == "interpolate.grid2regular-ll"
+    assert actions[0]["grid"] == [2, 2]
+    assert actions[-1] == dict(type="save", accuracy=12)
+
+    # the input grid, and after each action
+    (grids,) = map(json.loads, job.grid_plan_json(mir.GribFileInput(path)))
+    assert len(grids) == len(actions) + 1
+    assert grids[0] == dict(grid="O96")
+    assert grids[-1] == grids[1]
 
 
 if __name__ == "__main__":

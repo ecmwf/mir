@@ -1,33 +1,30 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/Representation.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <sstream>
+#include <variant>
+#include <vector>
 
 #include "eckit/geo/Grid.h"
+#include "eckit/geo/order/Scan.h"
+#include "eckit/geo/projection/Rotation.h"
 #include "eckit/spec/Custom.h"
+#include "eckit/spec/Layered.h"
 
 #include "mir/api/MIRJob.h"
 #include "mir/data/MIRField.h"
 #include "mir/key/grid/Grid.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
-#include "mir/repres/other/UnstructuredGrid.h"
+#include "mir/repres/UnstructuredGrid.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
-#include "mir/util/Mutex.h"
 
 
 namespace mir::repres {
@@ -148,16 +145,74 @@ const Representation* Representation::truncate(size_t /*unused*/, const MIRValue
 }
 
 
-const Representation::Spec& Representation::spec() const {
-    if (!grid_) {
-        auto custom = std::make_unique<CustomSpec>();
-        fillSpec(*custom);
+const eckit::geo::Grid& Representation::grid() const {
+    // representations are shared (across threads), the grid is built on first use
+    util::lock_guard<util::recursive_mutex> lock(gridMutex_);
 
-        grid_.reset(eckit::geo::GridFactory::build(*custom));
+    if (!grid_) {
+        CustomSpec custom;
+        fillSpec(custom);
+
+        grid_.reset(eckit::geo::GridFactory::build(custom));
         ASSERT(grid_);
     }
 
-    return grid_->spec();
+    return *grid_;
+}
+
+
+const eckit::geo::Grid& Representation::canonicalGrid() const {
+    util::lock_guard<util::recursive_mutex> lock(gridMutex_);
+
+    if (canonicalGrid_ == nullptr) {
+        const auto& g     = grid();
+        const auto& order = eckit::geo::order::Scan::order_default();
+
+        if (valuesInDefaultOrder() && g.order() != order) {
+            eckit::spec::Layered spec(g.spec());
+            spec.push_front(new eckit::spec::Custom{{"order", order}});
+
+            canonicalGridOwned_.reset(eckit::geo::GridFactory::build(spec));
+            ASSERT(canonicalGridOwned_);
+        }
+
+        canonicalGrid_ = canonicalGridOwned_ ? canonicalGridOwned_.get() : &g;
+    }
+
+    return *canonicalGrid_;
+}
+
+
+const eckit::geo::Grid& Representation::canonicalGridUnrotated() const {
+    util::lock_guard<util::recursive_mutex> lock(gridMutex_);
+
+    if (canonicalGridUnrotated_ == nullptr) {
+        const auto& g = canonicalGrid();
+
+        if (const auto* r = dynamic_cast<const eckit::geo::projection::Rotation*>(&g.projection());
+            r != nullptr && r->rotated()) {
+            eckit::spec::Layered spec(g.spec());
+            spec.hide("projection");
+            spec.hide("rotation");
+
+            canonicalGridUnrotatedOwned_.reset(eckit::geo::GridFactory::build(spec));
+            ASSERT(canonicalGridUnrotatedOwned_);
+        }
+
+        canonicalGridUnrotated_ = canonicalGridUnrotatedOwned_ ? canonicalGridUnrotatedOwned_.get() : &g;
+    }
+
+    return *canonicalGridUnrotated_;
+}
+
+
+bool Representation::valuesInDefaultOrder() const {
+    return false;
+}
+
+
+const Representation::Spec& Representation::spec() const {
+    return grid().spec();
 }
 
 
@@ -204,6 +259,11 @@ util::Domain Representation::domain() const {
     std::ostringstream os;
     os << "Representation::domain() not implemented for " << *this;
     throw exception::SeriousBug(os.str());
+}
+
+
+util::Domain Representation::geographicDomain() const {
+    return domain();
 }
 
 
@@ -282,69 +342,72 @@ std::string Representation::factory() const {
 }
 
 
-void Representation::reorder(MIRValuesVector& /*unused*/) const {
+void Representation::reorderToCanonical(MIRValuesVector& /*unused*/) const {
     std::ostringstream os;
-    os << "Representation::reorder() not implemented for " << *this;
+    os << "Representation::reorderToCanonical() not implemented for " << *this;
     throw exception::SeriousBug(os.str());
 }
 
 
-Iterator* Representation::iterator() const {
+void Representation::reorderFromCanonical(MIRValuesVector& /*unused*/) const {
     std::ostringstream os;
-    os << "Representation::iterator() not implemented for " << *this;
+    os << "Representation::reorderFromCanonical() not implemented for " << *this;
     throw exception::SeriousBug(os.str());
 }
 
 
 const Representation* Representation::globalise(data::MIRField& field) const {
-    const util::Domain dom = domain();
-
-    if (dom.isGlobal()) {
+    if (domain().isGlobal()) {
         return nullptr;
     }
 
-    // TODO: cache me
+    // this representation's points (as the values), then the points of a global grid outside its domain (missing),
+    // geographic (rotated, if so); a projection can define points that aren't on the Earth's surface (space_view,
+    // beyond the visible disc): these are skipped (not finite), and the values taken by each point's index
+    const auto n = numberOfPoints();
 
-    RepresentationHandle octahedral(key::grid::Grid::lookup("O320").representation());
-    size_t size = octahedral->numberOfPoints() + numberOfPoints();
-
+    std::vector<size_t> index;
     std::vector<double> latitudes;
-    latitudes.resize(size);
     std::vector<double> longitudes;
-    longitudes.resize(size);
+    index.reserve(n);
+    latitudes.reserve(n);
+    longitudes.reserve(n);
 
-    std::unique_ptr<Iterator> it(octahedral->iterator());
-    while (it->next()) {
-        const auto& p = it->pointUnrotated();
-        latitudes.push_back(p.lat().value());
-        longitudes.push_back(p.lon().value());
-    }
-
-    size_t extra = 0;
-    while (it->next()) {
-        const auto& p = it->pointUnrotated();
-        if (!dom.contains(p)) {
-            latitudes.push_back(p.lat().value());
-            longitudes.push_back(p.lon().value());
-            extra++;
+    const auto& points = canonicalGrid();
+    for (auto it = points.cbegin(); it; ++it) {
+        const auto p = std::get<PointLonLat>(*it);
+        ASSERT(it.index() < n);
+        if (std::isfinite(p.lat()) && std::isfinite(p.lon())) {
+            index.push_back(it.index());
+            latitudes.push_back(p.lat());
+            longitudes.push_back(p.lon());
         }
     }
 
-    if (extra == 0) {
+    const auto valid = index.size();
+
+    const auto dom = geographicDomain();
+
+    RepresentationHandle octahedral(key::grid::Grid::lookup("O320").representation());
+    for (const auto& point : octahedral->canonicalGrid()) {
+        if (const auto p = std::get<PointLonLat>(point); !dom.contains(p)) {
+            latitudes.push_back(p.lat());
+            longitudes.push_back(p.lon());
+        }
+    }
+
+    const auto size = latitudes.size();
+    if (size == valid) {
         return nullptr;
     }
 
-
-    double missingValue = field.missingValue();
-    size                = latitudes.size();
-
     for (size_t i = 0; i < field.dimensions(); i++) {
-        MIRValuesVector newvalues(size, missingValue);
         const MIRValuesVector& values = field.direct(i);
-        ASSERT(values.size() < size);
+        ASSERT(values.size() == n);
 
-        for (size_t j = 0; j < values.size(); ++j) {
-            newvalues[j] = values[j];
+        MIRValuesVector newvalues(size, field.missingValue());
+        for (size_t k = 0; k < valid; ++k) {
+            newvalues[k] = values[index[k]];
         }
 
         field.update(newvalues, i);
@@ -352,8 +415,7 @@ const Representation* Representation::globalise(data::MIRField& field) const {
 
     field.hasMissing(true);
 
-
-    return new other::UnstructuredGrid(latitudes, longitudes);
+    return new UnstructuredGrid(latitudes, longitudes);
 }
 
 
@@ -384,6 +446,30 @@ RepresentationFactory::~RepresentationFactory() {
 
     m->erase(name_);
 }
+
+
+/// Representations not supported (by gridType): building throws
+class RepresentationUnsupportedBuilder final : public RepresentationFactory {
+    const std::string name_;
+
+    Representation* make(const param::MIRParametrisation& /*unused*/) override {
+        throw exception::FunctionalityNotSupported("Representation: gridType=" + name_ + " is currently unsupported");
+    }
+
+public:
+    explicit RepresentationUnsupportedBuilder(const std::string& name) : RepresentationFactory(name), name_(name) {}
+};
+
+
+static const RepresentationUnsupportedBuilder AZIMUTH_RANGE("azimuth_range");
+static const RepresentationUnsupportedBuilder EQUATORIAL_AZIMUTHAL_EQUIDISTANT("equatorial_azimuthal_equidistant");
+static const RepresentationUnsupportedBuilder ROTATED_SH("rotated_sh");
+static const RepresentationUnsupportedBuilder STRETCHED_GG("stretched_gg");
+static const RepresentationUnsupportedBuilder STRETCHED_LL("stretched_ll");
+static const RepresentationUnsupportedBuilder STRETCHED_ROTATED_GG("stretched_rotated_gg");
+static const RepresentationUnsupportedBuilder STRETCHED_ROTATED_LL("stretched_rotated_ll");
+static const RepresentationUnsupportedBuilder STRETCHED_ROTATED_SH("stretched_rotated_sh");
+static const RepresentationUnsupportedBuilder STRETCHED_SH("stretched_sh");
 
 
 const Representation* RepresentationFactory::build(const param::MIRParametrisation& params) {

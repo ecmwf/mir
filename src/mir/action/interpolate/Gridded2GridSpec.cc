@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/interpolate/Gridded2GridSpec.h"
@@ -15,16 +7,19 @@
 #include <ostream>
 
 #include "eckit/geo/Grid.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/key/grid/Grid.h"
+#include "mir/method/Method.h"
 #include "mir/repres/Representation.h"
+#include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 
 
 namespace mir::action::interpolate {
 
 
-Gridded2GridSpec::Gridded2GridSpec(const param::MIRParametrisation& param) : Gridded2UnrotatedGrid(param) {
+Gridded2GridSpec::Gridded2GridSpec(const param::MIRParametrisation& param) : Gridded2GriddedInterpolation(param) {
     // assign gridspec
     std::string gridspec;
     ASSERT(key::grid::Grid::get("grid", gridspec, param));
@@ -41,9 +36,16 @@ bool Gridded2GridSpec::sameAs(const Action& other) const {
 }
 
 
+void Gridded2GridSpec::json(eckit::JSON& j) const {
+    Gridded2GriddedInterpolation::json(j);
+    j << "grid";
+    param_->spec().json(j);
+}
+
+
 void Gridded2GridSpec::print(std::ostream& out) const {
     out << "Gridded2GridSpec[gridspec=" << param_->spec() << ",";
-    Gridded2UnrotatedGrid::print(out);
+    Gridded2GriddedInterpolation::print(out);
     out << "]";
 }
 
@@ -55,6 +57,12 @@ const char* Gridded2GridSpec::name() const {
 
 const repres::Representation* Gridded2GridSpec::outputRepresentation() const {
     return repres::RepresentationFactory::build(*param_);
+}
+
+
+util::BoundingBox Gridded2GridSpec::outputBoundingBox() const {
+    repres::RepresentationHandle out(outputRepresentation());
+    return method().hasCropping() ? method().getCropping() : out->geographicDomain();
 }
 
 

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -23,11 +15,12 @@ class LandSeaMasks;
 namespace mir::method::knn::distance {
 
 
-// Note: DistanceWeightingFactory cannot instantiate this because it
-// requires the LandSeaMasks from the interpolation method
+// The first neighbour of the same type (land or sea), or the first: the nearest, the lowest index if as near (of
+// searches ordering them so, see nearest-method nclosest-or-nearest); DistanceWeightingFactory can't build it, as it
+// requires the land-sea masks of the interpolation method
 struct NearestLSM : DistanceWeightingWithLSM {
     NearestLSM(const param::MIRParametrisation&, const lsm::LandSeaMasks&);
-    void operator()(size_t ip, const Point3& point, const std::vector<search::PointSearch::PointValueType>& neighbours,
+    void operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,
                     std::vector<WeightMatrix::Triplet>& triplets) const override;
 
 private:

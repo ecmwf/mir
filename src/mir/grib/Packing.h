@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -15,9 +7,16 @@
 #include <iosfwd>
 #include <string>
 
+#include "mir/grib/Compatibility.h"
+#include "mir/util/Types.h"
+
 
 struct grib_info;
 struct grib_handle;
+
+namespace eckit {
+class JSON;
+}
 
 namespace mir {
 namespace param {
@@ -61,11 +60,16 @@ public:
 
     // -- Methods
 
-    virtual void fill(const repres::Representation*, grib_info&) const  = 0;
-    virtual void set(const repres::Representation*, grib_handle*) const = 0;
+    virtual void fill(const repres::Representation*, grib_info&) const = 0;
+
+    /// Set the packing and the values (a bitmap if missing), in the order ecCodes needs
+    virtual void set(const repres::Representation*, grib_handle*, const MIRValuesVector&, bool missing) const = 0;
 
     bool sameAs(const Packing*) const;
     bool printParametrisation(std::ostream&) const;
+    void fillEdition(grib_info&) const;
+    void setEdition(grib_handle*) const;
+    void json(eckit::JSON&) const;
     bool empty() const;
 
     // -- Overridden methods
@@ -83,6 +87,7 @@ protected:
     // -- Members
 
     long bitsPerValue_;
+    long inputBitsPerValue_ = 0;
     long edition_;
     std::string packing_;
     long precision_;
@@ -90,14 +95,17 @@ protected:
     bool defineBitsPerValue_;
     bool defineBitsPerValueBeforePacking_;
     bool defineEdition_;
+    bool user_edition_ = false;
     bool definePacking_;
     bool definePrecision_;
+
+    const Compatibility compatibility_;
 
     // -- Methods
 
     bool gridded() const { return gridded_; }
     void fill(grib_info&, long) const;
-    void set(grib_handle*, const std::string&) const;
+    void set(grib_handle*, const std::string& type, const MIRValuesVector&, bool missing) const;
 
     // -- Overridden methods
     // None

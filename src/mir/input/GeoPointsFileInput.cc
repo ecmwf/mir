@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/GeoPointsFileInput.h"
@@ -24,7 +16,7 @@
 #include "eckit/utils/Tokenizer.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/repres/other/UnstructuredGrid.h"
+#include "mir/repres/UnstructuredGrid.h"
 #include "mir/util/CheckDuplicatePoints.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Translator.h"
@@ -41,7 +33,7 @@ static constexpr double missingValueDefault   = 999.;
 GeoPointsFileInput::GeoPointsFileInput(const std::string& path, int which) :
     path_(path),
     next_(0),
-    footprint_(size_t(eckit::PathName(path).size())),
+    footprint_(0),
     missingValue_(missingValueGeoPoints),
     which_(which),
     hasMissing_(false) {  // For now, this should overestimate the memory footprint
@@ -50,6 +42,8 @@ GeoPointsFileInput::GeoPointsFileInput(const std::string& path, int which) :
     if (!in) {
         throw exception::CantOpenFile(path_);
     }
+
+    footprint_ = size_t(eckit::PathName(path_).size());
 
     auto magic   = static_cast<char>(in.peek());
     size_t count = (magic == '#' ? readText(in) : readBinary(in));
@@ -72,9 +66,8 @@ GeoPointsFileInput::GeoPointsFileInput(const std::string& path, int which) :
         throw exception::SeriousBug(oss.str());
     }
 
-    // set dimensions
-    dimensions_ = count;
-    ASSERT(dimensions_);
+    // a single field (selected by which, if several)
+    dimensions_ = 1;
 
     util::check_duplicate_points("GeoPointsFileInput from " + path, latitudes_, longitudes_);
 }
@@ -321,7 +314,7 @@ const param::MIRParametrisation& GeoPointsFileInput::parametrisation(size_t whic
 
 
 data::MIRField GeoPointsFileInput::field() const {
-    data::MIRField field(new repres::other::UnstructuredGrid(latitudes_, longitudes_), hasMissing_, missingValue_);
+    data::MIRField field(new repres::UnstructuredGrid(latitudes_, longitudes_), hasMissing_, missingValue_);
 
     // copy, to preserve consistent internal state
     MIRValuesVector values(values_);

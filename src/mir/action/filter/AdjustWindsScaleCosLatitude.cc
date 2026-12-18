@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/AdjustWindsScaleCosLatitude.h"
@@ -16,13 +8,16 @@
 #include <cmath>
 #include <memory>
 #include <ostream>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Angles.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::action {
@@ -53,11 +48,10 @@ void AdjustWindsScaleCosLatitude::execute(context::Context& ctx) const {
     ASSERT(representation);
 
     std::vector<double> scale(N);
-    for (const std::unique_ptr<repres::Iterator> it(representation->iterator()); it->next();) {
-        const auto lat     = it->pointUnrotated().lat();
-        scale[it->index()] = (lat == Latitude::SOUTH_POLE || lat == Latitude::NORTH_POLE)
-                                 ? 0.
-                                 : 1. / std::cos(util::degree_to_radian(lat.value()));
+    const auto& points = representation->canonicalGridUnrotated();
+    for (auto it = points.cbegin(); it; ++it) {
+        const auto p      = std::get<PointLonLat>(*it);
+        scale[it.index()] = p.pole() ? 0. : 1. / std::cos(util::degree_to_radian(p.lat()));
     }
 
     // apply scaling to each field component directly

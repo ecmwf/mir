@@ -1,26 +1,21 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/util/GlobaliseUnstructured.h"
 
 #include <memory>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/geo/Search.h"
 
 #include "mir/key/grid/Grid.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
-#include "mir/repres/other/UnstructuredGrid.h"
-#include "mir/search/PointSearch.h"
+#include "mir/repres/UnstructuredGrid.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/Search.h"
 
 
 namespace mir::util {
@@ -52,8 +47,8 @@ size_t GlobaliseUnstructured::appendGlobalPoints(std::vector<double>& latitudes,
 
 
     // setup k-d tree on temporary unstructured grid
-    repres::other::UnstructuredGrid unstructuredGrid(latitudes, longitudes);
-    const search::PointSearch tree(parametrisation_, unstructuredGrid);
+    repres::UnstructuredGrid unstructuredGrid(latitudes, longitudes);
+    const auto tree = util::make_search(parametrisation_, unstructuredGrid);
 
 
     // setup global grid
@@ -62,13 +57,10 @@ size_t GlobaliseUnstructured::appendGlobalPoints(std::vector<double>& latitudes,
 
 
     // insert global grid points when distant enough from provided grid points
-    for (const std::unique_ptr<repres::Iterator> it(globe->iterator()); it->next();) {
-        const Point3 p(it->point3D());
-        if (Point3::distance(p, tree.closestPoint(p).point()) > globaliseMissingRadius_) {
-
-            const auto& unrotated = it->pointUnrotated();
-            latitudes.push_back(unrotated.lat().value());
-            longitudes.push_back(unrotated.lon().value());
+    for (const auto& point : globe->canonicalGrid()) {
+        if (const auto p = std::get<PointLonLat>(point); tree->search_nn(p).distance > globaliseMissingRadius_) {
+            latitudes.push_back(p.lat());
+            longitudes.push_back(p.lon());
             ++nbExtraPoints;
         }
     }

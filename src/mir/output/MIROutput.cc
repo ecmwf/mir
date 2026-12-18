@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/output/MIROutput.h"
@@ -127,9 +119,7 @@ MIROutput* MIROutputFactory::build(const std::string& path, const param::MIRPara
     util::lock_guard<util::recursive_mutex> lock(*fmt_mutex);
 
     const auto& user   = parametrisation.userParametrisation();
-    std::string format = user.has("griddef") || user.has("latitudes") || user.has("longitudes")
-                             ? "geopoints"
-                             : "extension";  // maybe "grib"??
+    std::string format = user.has("latitudes") || user.has("longitudes") ? "geopoints" : "extension";
 
     user.get("format", format);
 

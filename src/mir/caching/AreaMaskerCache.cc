@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/caching/AreaMaskerCache.h"
@@ -21,10 +13,9 @@ namespace mir::caching {
 
 
 AreaMaskerCache::AreaMaskerCache() :
-    eckit::CacheManager<AreaMaskerCacheTraits>(
-        "Masker",  // dummy -- would be used in load() / save() static functions
-        LibMir::cacheDir(), eckit::Resource<bool>("$MIR_THROW_ON_CACHE_MISS;mirThrowOnCacheMiss", false),
-        eckit::Resource<size_t>("$MIR_AREA_CACHE_SIZE", 0)) {}
+    eckit::CacheManager<AreaMaskerCacheTraits>("Masker",  // dummy -- would be used in load() / save() static functions
+                                               LibMir::cacheDir(), LibMir::cacheThrowOnMiss(),
+                                               eckit::Resource<size_t>("$MIR_AREA_CACHE_SIZE", 0)) {}
 
 
 const char* AreaMaskerCacheTraits::name() {
@@ -33,7 +24,8 @@ const char* AreaMaskerCacheTraits::name() {
 
 
 int AreaMaskerCacheTraits::version() {
-    return 3;
+    // 4: bounding box of doubles (was a longitude fraction)
+    return 4;
 }
 
 

@@ -1,18 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/plan/ActionGraph.h"
 
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/action/plan/Action.h"
@@ -81,6 +75,31 @@ ActionNode* ActionGraph::add(const Action& action, api::MIRWatcher* watcher) {
 void ActionGraph::dump(std::ostream& out, size_t depth) const {
     for (const auto& j : *this) {
         j->dump(out, depth);
+    }
+}
+
+
+void ActionGraph::json(eckit::JSON& j) const {
+    j.startList();
+    for (const auto& node : *this) {
+        node->json(j);
+    }
+    j.endList();
+}
+
+
+void ActionGraph::json_grids(eckit::JSON& j) const {
+    j.startList();
+    for (const auto& node : *this) {
+        node->json_grids(j);
+    }
+    j.endList();
+}
+
+
+void ActionGraph::recordGrids() {
+    for (auto& node : *this) {
+        node->recordGrids();
     }
 }
 

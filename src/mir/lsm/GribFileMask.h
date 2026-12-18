@@ -1,18 +1,11 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <iosfwd>
+#include <string>
 
 #include "eckit/filesystem/PathName.h"
 
@@ -51,7 +44,10 @@ public:
     // None
 
     // -- Class methods
-    // None
+
+    // Cache key takes the interpolation method and the threshold into account
+    static void hashCacheKey(eckit::MD5&, const eckit::PathName&, const param::MIRParametrisation&,
+                             const repres::Representation&, const std::string& which);
 
 protected:
     // -- Members
@@ -75,6 +71,10 @@ protected:
 
 protected:
     const eckit::PathName path_;
+    const double threshold_;
+
+    /// Suffix of the cache name (of masks and of interpolation matrices): the threshold, unless the default
+    std::string cacheNameSuffix() const;
 
 
 private:

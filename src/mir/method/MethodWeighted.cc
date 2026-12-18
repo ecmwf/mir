@@ -1,20 +1,11 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/MethodWeighted.h"
 
 #include <algorithm>
 #include <fstream>
-#include <limits>
 #include <sstream>
 #include <string>
 
@@ -42,6 +33,7 @@
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/MIRStatistics.h"
+#include "mir/util/MissingValue.h"
 #include "mir/util/Mutex.h"
 #include "mir/util/Reorder.h"
 #include "mir/util/Trace.h"
@@ -89,6 +81,11 @@ MethodWeighted::MethodWeighted(const param::MIRParametrisation& param) :
 MethodWeighted::~MethodWeighted() = default;
 
 
+double MethodWeighted::poleDisplacement(const repres::Representation& rep) const {
+    return poleDisplacement_ > 0. && (rep.includesNorthPole() || rep.includesSouthPole()) ? poleDisplacement_ : 0.;
+}
+
+
 void MethodWeighted::json(eckit::JSON& j) const {
     // NOTE: only output non-default (uncluttered) and configurable (hence, usable) options
     j << "type" << type();
@@ -109,6 +106,24 @@ void MethodWeighted::json(eckit::JSON& j) const {
     param::DefaultParametrisation::instance().json(j, "pole-displacement-in-degree", poleDisplacement_);
     param::DefaultParametrisation::instance().json(j, "prune-epsilon", pruneEpsilon_);
     param::DefaultParametrisation::instance().json(j, "lsm-weight-adjustment", lsmWeightAdjustment_);
+
+    // as compared (see lsm::LandSeaMasks::sameLandSeaMasks)
+    if (bool lsm = false; parametrisation_.get("lsm", lsm) && lsm) {
+        j << "lsm" << lsm;
+    }
+
+    if (param::DefaultParametrisation::json_complete()) {
+        j << "solver";
+        solver_->json(j);
+
+        if (!reorderRows_.empty()) {
+            j << "reorder-rows" << reorderRows_;
+        }
+
+        if (!reorderCols_.empty()) {
+            j << "reorder-cols" << reorderCols_;
+        }
+    }
 }
 
 
@@ -152,7 +167,8 @@ bool MethodWeighted::sameAs(const Method& other) const {
 
     const auto* o = dynamic_cast<const MethodWeighted*>(&other);
     return (o != nullptr) && (lsmWeightAdjustment_ == o->lsmWeightAdjustment_) && (pruneEpsilon_ == o->pruneEpsilon_) &&
-           Latitude(poleDisplacement_) == Latitude(o->poleDisplacement_) &&
+           eckit::types::is_approximately_equal(poleDisplacement_, o->poleDisplacement_, PointLonLat::EPS) &&
+           reorderRows_ == o->reorderRows_ && reorderCols_ == o->reorderCols_ &&
            (sameNonLinearities(nonLinear_, o->nonLinear_)) && solver().sameAs(o->solver()) &&
            lsm::LandSeaMasks::sameLandSeaMasks(parametrisation_, o->parametrisation_) && cropping_.sameAs(o->cropping_);
 }
@@ -210,6 +226,13 @@ MethodWeighted::CacheKeys MethodWeighted::getDiskAndMemoryCacheKeys(const repres
 }
 
 
+static void save_interpolation_matrix(const WeightMatrix& W, const std::string& path) {
+    if (eckit::PathName file(path); !path.empty() && !file.exists()) {
+        W.save(file);
+    }
+}
+
+
 // This returns a 'const' matrix so we ensure that we don't change it and break the in-memory cache
 const WeightMatrix& MethodWeighted::getMatrix(context::Context& ctx, const repres::Representation& in,
                                               const repres::Representation& out) const {
@@ -232,6 +255,7 @@ const WeightMatrix& MethodWeighted::getMatrix(context::Context& ctx, const repre
         log << "MethodWeighted::getMatrix cache key: " << memory_key << " " << timer.elapsedSeconds(here)
             << ", found in memory cache (" << mat << ")" << std::endl;
 
+        save_interpolation_matrix(mat, interpolationMatrix_);
         return mat;
     }
 
@@ -269,20 +293,7 @@ const WeightMatrix& MethodWeighted::getMatrix(context::Context& ctx, const repre
     log << "MethodWeighted::getMatrix create weights matrix: " << timer.elapsedSeconds(here) << std::endl;
     log << "MethodWeighted::getMatrix matrix W " << W << std::endl;
 
-    if (!interpolationMatrix_.empty()) {
-        log << "MethodWeighted::getMatrix link '" << cacheFile << "' to '" << interpolationMatrix_ << "'" << std::endl;
-        ASSERT(cacheFile.exists() && cacheFile != interpolationMatrix_);
-
-        eckit::PathName anotherFile(interpolationMatrix_);
-        if (anotherFile.exists()) {
-            log << "MethodWeighted::getMatrix another file '" << anotherFile << "' already exists, not writing"
-                << std::endl;
-        }
-        else {
-            eckit::PathName::link(cacheFile, anotherFile);
-        }
-        ASSERT(anotherFile.exists());
-    }
+    save_interpolation_matrix(W, interpolationMatrix_);
 
     // insert matrix in the in-memory cache and update memory footprint
 
@@ -428,7 +439,7 @@ void MethodWeighted::execute(context::Context& ctx, const repres::Representation
     data::MIRField& field = ctx.field();
     const bool hasMissing = field.hasMissing();
     if (!hasMissing) {
-        field.missingValue(std::numeric_limits<double>::lowest());
+        field.missingValue(util::missing_value(parametrisation_));
     }
 
     const double missingValue = field.missingValue();
@@ -582,8 +593,9 @@ void MethodWeighted::applyMasks(WeightMatrix& W, const lsm::LandSeaMasks& masks)
 
         // correct weight of non-matching input point weight contribution
         double sum       = 0.;
+        size_t count     = 0;
         bool row_changed = false;
-        for (it = W.begin(i); it != W.end(i); ++it) {
+        for (it = W.begin(i); it != W.end(i); ++it, ++count) {
 
             ASSERT(it.col() < imask.size());
 
@@ -598,7 +610,7 @@ void MethodWeighted::applyMasks(WeightMatrix& W, const lsm::LandSeaMasks& masks)
         if (row_changed && !eckit::types::is_approximately_equal(sum, 0.)) {
             ++fix;
             for (it = W.begin(i); it != W.end(i); ++it) {
-                *it /= sum;
+                *it = count == 1 ? 1. : *it / sum;  // (exactly 1, as in WeightMatrix::cleanup)
             }
         }
     }
@@ -614,6 +626,7 @@ void MethodWeighted::hash(eckit::MD5& md5) const {
     md5 << pruneEpsilon_;
     md5 << poleDisplacement_;
     md5 << lsmWeightAdjustment_;
+    md5 << "reorder-rows" << reorderRows_ << "reorder-cols" << reorderCols_;  // tagged: rows and columns differ
 
     for (const auto& n : nonLinear_) {
         n->hash(md5);

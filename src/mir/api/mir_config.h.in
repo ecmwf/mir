@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -18,15 +10,10 @@
 
 
 #cmakedefine01 mir_HAVE_ECKIT_CODEC
-#cmakedefine01 mir_HAVE_METKIT
-#cmakedefine01 mir_HAVE_PNG
 
 
-constexpr bool _to_bool(int x = 0) {
+constexpr bool mir_to_bool(int x = 0) {
     return x != 0;
 }
 
-constexpr bool MIR_HAVE_NETCDF = _to_bool(@mir_HAVE_NETCDF@);
-constexpr bool MIR_HAVE_OMP    = _to_bool(@mir_HAVE_OMP@);
-constexpr bool MIR_HAVE_PNG    = _to_bool(@mir_HAVE_PNG@);
-constexpr bool MIR_HAVE_PROJ   = _to_bool(@atlas_HAVE_PROJ@);
+constexpr bool MIR_HAVE_OMP = mir_to_bool(@mir_HAVE_OMP@);

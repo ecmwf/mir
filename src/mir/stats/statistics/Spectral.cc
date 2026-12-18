@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/stats/statistics/Spectral.h"
@@ -80,13 +72,15 @@ void Spectral::execute(const data::MIRField& field) {
     // Note: ECC-551 has been resolved, method implemented below
     mean_ = values[0];
 
+    // zonal coefficients (m = 0, n = 1 to J), real
     double var = 0;
-    for (size_t i = 2; i < 2 * J; i += 2) {
+    for (size_t i = 2; i <= 2 * J; i += 2) {
         var += values[i] * values[i];
     }
 
+    // other coefficients (m > 0), complex
     constexpr double TWO = 2.;
-    for (size_t i = 2 * J; i < values.size(); i += 2) {
+    for (size_t i = 2 * (J + 1); i < values.size(); i += 2) {
         var += TWO * values[i] * values[i] + TWO * values[i + 1] * values[i + 1];
     }
 

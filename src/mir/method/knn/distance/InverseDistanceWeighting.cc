@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/InverseDistanceWeighting.h"
@@ -34,16 +26,17 @@ double power_from_key(const param::MIRParametrisation& param, const std::string&
 }  // namespace
 
 
-InverseDistanceWeighting::InverseDistanceWeighting(const param::MIRParametrisation& /*param*/, double power) :
-    power_(power) {
-    // half power is used to avoid the Point3::distance extra srqt
+InverseDistanceWeighting::InverseDistanceWeighting(const param::MIRParametrisation& /*param*/, double power,
+                                                   const std::string& name) :
+    power_(power), name_(name) {
+    // half power is used to avoid the PointXYZ::distance extra srqt
     halfPower_ = power_ * 0.5;
     ASSERT(halfPower_ >= 0.);
 }
 
 
-void InverseDistanceWeighting::operator()(size_t ip, const Point3& point,
-                                          const std::vector<search::PointSearch::PointValueType>& neighbours,
+void InverseDistanceWeighting::operator()(size_t ip, const PointXYZ& point,
+                                          const eckit::geo::Search::Neighbours& neighbours,
                                           std::vector<WeightMatrix::Triplet>& triplets) const {
     const size_t nbPoints = neighbours.size();
     ASSERT(nbPoints);
@@ -55,10 +48,10 @@ void InverseDistanceWeighting::operator()(size_t ip, const Point3& point,
     std::vector<double> weights(nbPoints);
     double sum = 0.;
     for (size_t j = 0; j < nbPoints; ++j) {
-        const double d2 = Point3::distance2(point, neighbours[j].point());
+        const double d2 = PointXYZ::distance2(point, neighbours[j].point);
         if (eckit::types::is_approximately_equal(d2, 0.)) {
             // exact match found, use this neighbour only (inverse distance tends to infinity)
-            triplets.assign(1, {ip, neighbours[j].payload(), 1.});
+            triplets.assign(1, {ip, neighbours[j].index, 1.});
             return;
         }
 
@@ -70,7 +63,7 @@ void InverseDistanceWeighting::operator()(size_t ip, const Point3& point,
 
     // normalise all weights according to the total, and set sparse matrix triplets
     for (size_t j = 0; j < nbPoints; ++j) {
-        size_t jp = neighbours[j].payload();
+        size_t jp = neighbours[j].index;
         triplets.emplace_back(ip, jp, weights[j] / sum);
     }
 }
@@ -83,8 +76,7 @@ bool InverseDistanceWeighting::sameAs(const DistanceWeighting& other) const {
 
 
 void InverseDistanceWeighting::json(eckit::JSON& j) const {
-    j << type() << "inverse-distance-weighting";
-    j << "inverse-distance-weighting-power" << power_;
+    j << type() << name_;
 }
 
 
@@ -101,18 +93,28 @@ void InverseDistanceWeighting::hash(eckit::MD5& h) const {
 
 
 struct IDWClassic final : InverseDistanceWeighting {
-    explicit IDWClassic(const param::MIRParametrisation& param) : InverseDistanceWeighting(param, 1.) {}
+    explicit IDWClassic(const param::MIRParametrisation& param) :
+        InverseDistanceWeighting(param, 1., "inverse-distance-weighting") {}
 };
 
 
 struct IDWReciprocal final : InverseDistanceWeighting {
-    explicit IDWReciprocal(const param::MIRParametrisation& param) : InverseDistanceWeighting(param, 2.) {}
+    explicit IDWReciprocal(const param::MIRParametrisation& param) :
+        InverseDistanceWeighting(param, 2., "reciprocal") {}
 };
 
 
 struct IDWShepard final : InverseDistanceWeighting {
     explicit IDWShepard(const param::MIRParametrisation& param) :
-        InverseDistanceWeighting(param, power_from_key(param, "distance-weighting-shepard-power")) {}
+        InverseDistanceWeighting(param, power_from_key(param, KEY), "shepard") {}
+
+private:
+    static constexpr const char* KEY = "distance-weighting-shepard-power";
+
+    void json(eckit::JSON& j) const override {
+        InverseDistanceWeighting::json(j);
+        j << KEY << power();
+    }
 };
 
 

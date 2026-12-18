@@ -1,17 +1,11 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <memory>
+#include <variant>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/option/CmdArgs.h"
 #include "eckit/option/SimpleOption.h"
 #include "eckit/option/VectorOption.h"
@@ -20,7 +14,6 @@
 #include "mir/input/MIRInput.h"
 #include "mir/key/grid/Grid.h"
 #include "mir/param/ConfigurationWrapper.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/latlon/RegularLL.h"
 #include "mir/tools/MIRTool.h"
 #include "mir/util/Exceptions.h"
@@ -113,25 +106,25 @@ void MIRGridInfo::execute(const eckit::option::CmdArgs& args) {
         bbox = util::BoundingBox(value[0], value[1], value[2], value[3]);
     }
 
-    Sorter<Latitude> n(bbox.north());
-    Sorter<Latitude> s(bbox.south());
+    Sorter<double> n(bbox.north());
+    Sorter<double> s(bbox.south());
 
-    Sorter<Longitude> w(bbox.west());
-    Sorter<Longitude> e(bbox.east());
+    Sorter<double> w(bbox.west());
+    Sorter<double> e(bbox.east());
 
-    for (const std::unique_ptr<repres::Iterator> it(rep->iterator()); it->next();) {
-        const auto& p = it->pointUnrotated();
+    for (const auto& point : rep->canonicalGridUnrotated()) {
+        const auto p = std::get<PointLonLat>(point);
 
         n.push(p.lat());
         s.push(p.lat());
 
         w.push(p.lon());
-        w.push(p.lon() + Longitude::GLOBE);
-        w.push(p.lon() - Longitude::GLOBE);
+        w.push(p.lon() + LONGITUDE_GLOBE);
+        w.push(p.lon() - LONGITUDE_GLOBE);
 
         e.push(p.lon());
-        e.push(p.lon() + Longitude::GLOBE);
-        e.push(p.lon() - Longitude::GLOBE);
+        e.push(p.lon() + LONGITUDE_GLOBE);
+        e.push(p.lon() - LONGITUDE_GLOBE);
     }
 
     log << "north " << n.above_ << ' ' << n.ref_ << ' ' << n.below_ << ' ' << n.dabove_ << ' ' << n.dbelow_

@@ -1,35 +1,29 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/util/Domain.h"
 
 #include <ostream>
 
+#include "eckit/types/FloatCompare.h"
+
 
 namespace mir::util {
 
 
 bool Domain::includesPoleNorth() const {
-    return north() == Latitude::NORTH_POLE;
+    return eckit::types::is_approximately_equal(north(), NORTH_POLE, PointLonLat::EPS);
 }
 
 
 bool Domain::includesPoleSouth() const {
-    return south() == Latitude::SOUTH_POLE;
+    return eckit::types::is_approximately_equal(south(), SOUTH_POLE, PointLonLat::EPS);
 }
 
 
 Domain::operator atlas::RectangularDomain() const {
-    return atlas::RectangularDomain({west().value(), east().value()}, {south().value(), north().value()});
+    return atlas::RectangularDomain({west(), east()}, {south(), north()});
 }
 
 

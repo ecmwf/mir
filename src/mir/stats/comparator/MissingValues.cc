@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/stats/comparator/MissingValues.h"
@@ -15,9 +7,11 @@
 #include <memory>
 #include <ostream>
 #include <sstream>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
 
@@ -55,13 +49,15 @@ std::string MissingValues::execute(const data::MIRField& field1, const data::MIR
         const auto& values2 = field2.values(d);
         ASSERT(values1.size() == values2.size());
 
-        for (const std::unique_ptr<repres::Iterator> it(rep1->iterator()); it->next();) {
-            auto i     = it->index();
+        const auto& points = rep1->canonicalGrid();
+        for (auto it = points.cbegin(); it; ++it) {
+            auto i     = it.index();
             bool miss1 = values1.at(i) == missingValue1;
             bool miss2 = values2.at(i) == missingValue2;
 
             if (miss1 != miss2) {
-                reasons << "\n* " << i << '\t' << it->pointRotated() << '\t'
+                const auto p = std::get<PointLonLat>(*it);
+                reasons << "\n* " << i << "\t{" << p.lat() << ',' << p.lon() << "}\t"
                         << (miss1 ? "missing" : std::to_string(values1[i])) << '\t'
                         << (miss2 ? "missing" : std::to_string(values2[i]));
             }

@@ -1,18 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/interpolate/Gridded2RotatedNamedGrid.h"
 
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/key/grid/Grid.h"
 #include "mir/param/MIRParametrisation.h"
@@ -31,6 +25,12 @@ Gridded2RotatedNamedGrid::Gridded2RotatedNamedGrid(const param::MIRParametrisati
 bool Gridded2RotatedNamedGrid::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const Gridded2RotatedNamedGrid*>(&other);
     return (o != nullptr) && (grid_ == o->grid_) && Gridded2RotatedGrid::sameAs(other);
+}
+
+
+void Gridded2RotatedNamedGrid::json(eckit::JSON& j) const {
+    Gridded2RotatedGrid::json(j);
+    j << "grid" << grid_;
 }
 
 

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <sys/time.h>
@@ -184,6 +176,8 @@ T& InMemoryCache<T>::insert(const std::string& key, T* ptr) {
 
 template <class T>
 void InMemoryCache<T>::purge() {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     auto f = footprint();
     if (f > capacity_) {
         purge(f - capacity_, true);
@@ -193,6 +187,8 @@ void InMemoryCache<T>::purge() {
 
 template <class T>
 InMemoryCacheUsage InMemoryCache<T>::footprint() const {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     InMemoryCacheUsage result;
 
     for (auto j = cache_.begin(); j != cache_.end(); ++j) {
@@ -219,13 +215,16 @@ void InMemoryCache<T>::startUsing() {
 
 template <class T>
 void InMemoryCache<T>::stopUsing(InMemoryCacheStatistics& statistics) {
-    util::lock_guard<util::recursive_mutex> lock(mutex_);
+    {
+        util::lock_guard<util::recursive_mutex> lock(mutex_);
+        ASSERT(users_);
+        users_--;
+    }
 
-    ASSERT(users_);
-    users_--;
-
+    // all caches are locked as reports and purges do (all caches, then each), so not holding this cache's lock
     checkTotalFootprint();
 
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
     statistics_.capacity_ = capacity_;
     statistics            = statistics_;
 }
@@ -256,6 +255,8 @@ const std::string& InMemoryCache<T>::name() const {
 
 template <class T>
 InMemoryCacheUsage InMemoryCache<T>::purge(const InMemoryCacheUsage& amount, bool force) {
+    util::lock_guard<util::recursive_mutex> lock(mutex_);
+
     InMemoryCacheUsage purged;
 
     if (users_ && !force) {

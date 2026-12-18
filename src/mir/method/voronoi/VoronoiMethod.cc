@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/voronoi/VoronoiMethod.h"
@@ -17,16 +9,20 @@
 #include <set>
 #include <sstream>
 #include <utility>
+#include <variant>
 
+#include "eckit/geo/Grid.h"
+#include "eckit/geo/Search.h"
 #include "eckit/log/JSON.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
-#include "mir/repres/Iterator.h"
+#include "mir/param/DefaultParametrisation.h"
 #include "mir/repres/Representation.h"
-#include "mir/search/PointSearch.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
-#include "mir/util/Point2ToPoint3.h"
+#include "mir/util/LonLatToXYZ.h"
+#include "mir/util/Search.h"
 #include "mir/util/Trace.h"
 
 
@@ -48,12 +44,18 @@ struct Biplet : std::pair<size_t, size_t> {
 }  // namespace
 
 
-VoronoiMethod::VoronoiMethod(const param::MIRParametrisation& param) : MethodWeighted(param), pick_(1) {}
+VoronoiMethod::VoronoiMethod(const param::MIRParametrisation& param) :
+    MethodWeighted(param),
+    distanceTolerance_(param::DefaultParametrisation::instance().get_value<double>("distance-tolerance", param)) {
+    ASSERT(distanceTolerance_ >= 0.);
+}
 
 
 bool VoronoiMethod::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const VoronoiMethod*>(&other);
-    return (o != nullptr) && type() == o->type() && MethodWeighted::sameAs(*o);
+    return (o != nullptr) && type() == o->type() &&
+           eckit::types::is_approximately_equal(distanceTolerance_, o->distanceTolerance_) &&
+           MethodWeighted::sameAs(*o);
 }
 
 
@@ -63,14 +65,16 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
     log << "VoronoiMethod::assemble (input: " << in << ", output: " << out << ")" << std::endl;
 
 
-    std::unique_ptr<search::PointSearch> tree;
+    std::unique_ptr<const eckit::geo::Search> tree;
     {
         trace::ResourceUsage usage("assemble: create output k-d tree");
-        tree = std::make_unique<search::PointSearch>(parametrisation_, out);
+        tree = util::make_search(parametrisation_, out);
     }
 
 
-    util::Point2ToPoint3 point3(in, poleDisplacement());
+    // points on the figure of the points searched
+    const util::LonLatToXYZ to_out(out.canonicalGrid().figure(), poleDisplacement(in));
+    const util::LonLatToXYZ to_in(in.canonicalGrid().figure(), poleDisplacement(in));
 
     auto Nin  = in.numberOfPoints();
     auto Nout = out.numberOfPoints();
@@ -84,17 +88,16 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
     {
         trace::ProgressTimer progress("assemble: input-based assign", Nin, {"point"});
 
-        std::vector<search::PointSearch::PointValueType> closest;
-        for (const std::unique_ptr<repres::Iterator> it(in.iterator()); it->next();) {
+        const auto& points = in.canonicalGrid();
+        for (auto it = points.cbegin(); it; ++it) {
             if (++progress) {
                 log << *tree << std::endl;
             }
 
             // lookup
-            pick_.pick(*tree, point3(*(*it)), closest);
-            for (auto& c : closest) {
-                auto i = c.payload();
-                biplets.emplace(i, it->index());
+            for (const auto& c : tree->search_knn_stable(to_out(std::get<PointLonLat>(*it)), 1, distanceTolerance_)) {
+                auto i = c.index;
+                biplets.emplace(i, it.index());
                 assigned[i] = true;
             }
         }
@@ -109,15 +112,15 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
 
         {
             trace::ResourceUsage usage("assemble: create input k-d tree");
-            tree = std::make_unique<search::PointSearch>(parametrisation_, in);
+            tree = util::make_search(parametrisation_, in);
         }
 
         {
             trace::ProgressTimer progress("assemble: output-based assign", Nout - Nassigned, {"point"});
 
-            std::vector<search::PointSearch::PointValueType> closest;
-            for (const std::unique_ptr<repres::Iterator> it(out.iterator()); it->next();) {
-                auto i = it->index();
+            const auto& points = out.canonicalGrid();
+            for (auto it = points.cbegin(); it; ++it) {
+                auto i = it.index();
                 if (assigned[i]) {
                     continue;
                 }
@@ -127,9 +130,9 @@ void VoronoiMethod::assemble(util::MIRStatistics& /*unused*/, WeightMatrix& W, c
                 }
 
                 // lookup
-                pick_.pick(*tree, point3(*(*it)), closest);
-                for (auto& c : closest) {
-                    auto j = c.payload();
+                for (const auto& c :
+                     tree->search_knn_stable(to_in(std::get<PointLonLat>(*it)), 1, distanceTolerance_)) {
+                    auto j = c.index;
                     biplets.emplace(i, j);  // won't insert biplet if existing
                 }
             }
@@ -154,8 +157,14 @@ void VoronoiMethod::hash(eckit::MD5& md5) const {
 }
 
 
+void VoronoiMethod::json(eckit::JSON& j) const {
+    MethodWeighted::json(j);
+    param::DefaultParametrisation::instance().json(j, "distance-tolerance", distanceTolerance_);
+}
+
+
 void VoronoiMethod::print(std::ostream& out) const {
-    out << "VoronoiMethod[type=" << type() << ",";
+    out << "VoronoiMethod[type=" << type() << ",distanceTolerance=" << distanceTolerance_ << ",";
     MethodWeighted::print(out);
     out << "]";
 }

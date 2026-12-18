@@ -1,29 +1,26 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <memory>
 #include <string>
+#include <variant>
 #include <vector>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/testing/Test.h"
 
 #include "mir/action/area/AreaCropper.h"
+#include "mir/api/MIRJob.h"
 #include "mir/api/mir_config.h"
 #include "mir/data/MIRField.h"
+#include "mir/input/GribFileInput.h"
 #include "mir/input/GribMemoryInput.h"
 #include "mir/key/grid/Grid.h"
-#include "mir/repres/Iterator.h"
+#include "mir/output/GribMemoryOutput.h"
 #include "mir/repres/Representation.h"
 #include "mir/repres/latlon/RegularLL.h"
+#include "mir/util/Angles.h"
 #include "mir/util/BoundingBox.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Grib.h"
@@ -174,7 +171,8 @@ public:
     bool compareCoordinates(long edition, double toleranceLat, double toleranceLon) {
         util::lock_guard<util::recursive_mutex> lock(local_mutex);
 
-        std::unique_ptr<repres::Iterator> iter_m(representation_->iterator());
+        const auto& points = representation_->canonicalGrid();
+        auto iter_m        = points.cbegin();
 
         int err     = 0;
         auto iter_g = grib_iterator_new(gribHandle(edition), 0, &err);
@@ -183,11 +181,12 @@ public:
         }
 
         long n = 0;
-        for (double lat, lon, value; grib_iterator_next(iter_g, &lat, &lon, &value) != 0; ++n) {
-            ASSERT(iter_m->next());
+        for (double lat, lon, value; grib_iterator_next(iter_g, &lat, &lon, &value) != 0; ++n, ++iter_m) {
+            ASSERT(iter_m);
 
-            double dlat = mir::Latitude(iter_m->pointRotated()[0]).distance(lat).value();
-            double dlon = mir::LongitudeDouble(iter_m->pointRotated()[1]).distance(lon).value();
+            const auto p = std::get<PointLonLat>(*iter_m);
+            double dlat  = std::abs(p.lat() - lat);
+            double dlon  = std::abs(util::normalise_longitude(lon - p.lon(), -LONGITUDE_GLOBE / 2.));
 
             if (dlat > toleranceLat || dlon > toleranceLon) {
                 return false;
@@ -196,7 +195,7 @@ public:
 
         grib_iterator_delete(iter_g);
 
-        ASSERT(!iter_m->next());
+        ASSERT(!iter_m);
         ASSERT(n > 0);
 
         return true;
@@ -619,6 +618,39 @@ CASE("GRIB1/GRIB2 deleteLocalDefinition") {
         }
     }
 }
+
+
+// ecCodes: changing GRIB edition=1 to 2 loses a non-default missingValue, so missing values
+// introduced by the interpolation fail to encode (re-enable when fixed)
+#if 0
+CASE("GRIB edition=1 to 2 encoding with introduced missing values") {
+    input::GribFileInput in("rotated_ll.3-3.grib1");
+
+    std::vector<char> buffer(1 << 20);
+    output::GribMemoryOutput out(buffer.data(), buffer.size());
+
+    api::MIRJob job;
+    job.set("grid", "5/5").set("interpolation", "linear").set("edition", 2);
+
+    ASSERT(in.next());
+    job.execute(in, out);
+
+    std::unique_ptr<codes_handle, decltype(&codes_handle_delete)> h(
+        codes_handle_new_from_message(nullptr, buffer.data(), out.length()), &codes_handle_delete);
+    ASSERT(h);
+
+    long edition         = 0;
+    long bitmapPresent   = 0;
+    long numberOfMissing = 0;
+    GRIB_CALL(codes_get_long(h.get(), "edition", &edition));
+    GRIB_CALL(codes_get_long(h.get(), "bitmapPresent", &bitmapPresent));
+    GRIB_CALL(codes_get_long(h.get(), "numberOfMissing", &numberOfMissing));
+
+    EXPECT_EQUAL(edition, 2);
+    EXPECT_EQUAL(bitmapPresent, 1);
+    EXPECT(numberOfMissing > 0);
+}
+#endif
 
 
 }  // namespace mir::tests::unit

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/stats/distribution/DistributionT.h"
@@ -80,10 +72,10 @@ std::string put_vector(const std::vector<T>& v) {
 
 
 template <typename DISTRIBUTION>
-DistributionT<DISTRIBUTION>::DistributionT(const param::MIRParametrisation& parametrisation) {
-    auto p = param(parametrisation);
-    distribution_.param(p);
-}
+DistributionT<DISTRIBUTION>::DistributionT(const param::MIRParametrisation& parametrisation) :
+    // constructed with its parameters: libstdc++'s negative_binomial, student_t and fisher_f distributions ignore those
+    // given by param() afterwards (their internal distributions keep the defaults)
+    distribution_(param(parametrisation)) {}
 
 
 template <typename DISTRIBUTION>
@@ -330,15 +322,14 @@ std::string DistributionT<std::extreme_value_distribution<double>>::to_string(
 template <>
 std::string DistributionT<std::fisher_f_distribution<double>>::to_string(
     typename std::fisher_f_distribution<double>::param_type& param) const {
-    return "fisher-f-distribution{m:" + std::to_string(param.m()) + "," + ",n:" + std::to_string(param.n()) + "}";
+    return "fisher-f-distribution{m:" + std::to_string(param.m()) + ",n:" + std::to_string(param.n()) + "}";
 }
 
 
 template <>
 std::string DistributionT<std::gamma_distribution<double>>::to_string(
     typename std::gamma_distribution<double>::param_type& param) const {
-    return "gamma-distribution{alpha:" + std::to_string(param.alpha()) + "," + ",beta:" + std::to_string(param.beta()) +
-           "}";
+    return "gamma-distribution{alpha:" + std::to_string(param.alpha()) + ",beta:" + std::to_string(param.beta()) + "}";
 }
 
 
@@ -352,30 +343,29 @@ std::string DistributionT<std::geometric_distribution<int>>::to_string(
 template <>
 std::string DistributionT<std::lognormal_distribution<double>>::to_string(
     typename std::lognormal_distribution<double>::param_type& param) const {
-    return "lognormal-distribution{m:" + std::to_string(param.m()) + "," + ",s:" + std::to_string(param.s()) + "}";
+    return "lognormal-distribution{m:" + std::to_string(param.m()) + ",s:" + std::to_string(param.s()) + "}";
 }
 
 
 template <>
 std::string DistributionT<std::negative_binomial_distribution<int>>::to_string(
     typename std::negative_binomial_distribution<int>::param_type& param) const {
-    return "negative-binomial-distribution{k:" + std::to_string(param.k()) + "," + ",p:" + std::to_string(param.p()) +
-           "}";
+    return "negative-binomial-distribution{k:" + std::to_string(param.k()) + ",p:" + std::to_string(param.p()) + "}";
 }
 
 
 template <>
 std::string DistributionT<std::normal_distribution<double>>::to_string(
     typename std::normal_distribution<double>::param_type& param) const {
-    return "normal-distribution{mean:" + std::to_string(param.mean()) + "," +
-           ",stddev:" + std::to_string(param.stddev()) + "}";
+    return "normal-distribution{mean:" + std::to_string(param.mean()) + ",stddev:" + std::to_string(param.stddev()) +
+           "}";
 }
 
 
 template <>
 std::string DistributionT<std::piecewise_constant_distribution<double>>::to_string(
     typename std::piecewise_constant_distribution<double>::param_type& param) const {
-    return "piecewise-constant-distribution{densities:" + put_vector(param.densities()) + "," +
+    return "piecewise-constant-distribution{densities:" + put_vector(param.densities()) +
            ",intervals:" + put_vector(param.intervals()) + "}";
 }
 
@@ -383,7 +373,7 @@ std::string DistributionT<std::piecewise_constant_distribution<double>>::to_stri
 template <>
 std::string DistributionT<std::piecewise_linear_distribution<double>>::to_string(
     typename std::piecewise_linear_distribution<double>::param_type& param) const {
-    return "piecewise-linear-distribution{densities:" + put_vector(param.densities()) + "," +
+    return "piecewise-linear-distribution{densities:" + put_vector(param.densities()) +
            ",intervals:" + put_vector(param.intervals()) + "}";
 }
 

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/InverseDistanceWeightingSquared.h"
@@ -26,8 +18,8 @@ namespace mir::method::knn::distance {
 InverseDistanceWeightingSquared::InverseDistanceWeightingSquared(const param::MIRParametrisation& /*unused*/) {}
 
 
-void InverseDistanceWeightingSquared::operator()(size_t ip, const Point3& point,
-                                                 const std::vector<search::PointSearch::PointValueType>& neighbours,
+void InverseDistanceWeightingSquared::operator()(size_t ip, const PointXYZ& point,
+                                                 const eckit::geo::Search::Neighbours& neighbours,
                                                  std::vector<WeightMatrix::Triplet>& triplets) const {
 
     const size_t nbPoints = neighbours.size();
@@ -40,7 +32,7 @@ void InverseDistanceWeightingSquared::operator()(size_t ip, const Point3& point,
     std::vector<double> weights(nbPoints);
     double sum = 0.;
     for (size_t j = 0; j < nbPoints; ++j) {
-        const double d2 = Point3::distance2(point, neighbours[j].point());
+        const double d2 = PointXYZ::distance2(point, neighbours[j].point);
 
         weights[j] = 1. / (1. + d2);
         sum += weights[j];
@@ -50,7 +42,7 @@ void InverseDistanceWeightingSquared::operator()(size_t ip, const Point3& point,
 
     // normalise all weights according to the total, and set sparse matrix triplets
     for (size_t i = 0; i < nbPoints; ++i) {
-        size_t jp = neighbours[i].payload();
+        size_t jp = neighbours[i].index;
         triplets.emplace_back(ip, jp, weights[i] / sum);
     }
 }

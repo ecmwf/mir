@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/output/VectorOutput.h"
@@ -15,6 +7,8 @@
 #include <ostream>
 #include <sstream>
 #include <typeinfo>  // bad_cast exception
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
@@ -128,6 +122,11 @@ bool VectorOutput::sameParametrisation(const param::MIRParametrisation& param1,
 
 bool VectorOutput::printParametrisation(std::ostream& out, const param::MIRParametrisation& param) const {
     return component1_.printParametrisation(out, param);
+}
+
+
+void VectorOutput::jsonParametrisation(eckit::JSON& j, const param::MIRParametrisation& param) const {
+    component1_.jsonParametrisation(j, param);
 }
 
 

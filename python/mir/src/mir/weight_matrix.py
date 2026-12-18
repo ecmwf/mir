@@ -1,11 +1,5 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
 
 
 import sys
@@ -56,6 +50,35 @@ def _to_spec_str(spec) -> str:
         return mir.Grid(spec).spec_str
     except Exception as e:
         raise TypeError("Expected grid to be a spec string, dict, or mir.Grid-compatible value") from e
+
+
+def _indices(indices, size: int, what: str) -> np.ndarray:
+    # as an array (a tuple would index several axes), of indices into [0, size): negative indices are rejected, as numpy
+    # would take them from the end
+    idx = np.asarray(indices, dtype=np.intp).ravel()
+    if idx.size and (idx.min() < 0 or idx.max() >= size):
+        raise ValueError(f"{what}: indices expected in [0, {size})")
+    return idx
+
+
+def _select_indices(matrix: csr_array, in_indices, out_indices, atol: float) -> csr_array:
+    m = matrix.copy()
+    m.data[np.abs(m.data) <= atol] = 0
+    m.eliminate_zeros()
+
+    out_idx = _indices(out_indices, m.shape[0], "out_indices")
+    in_idx = _indices(in_indices, m.shape[1], "in_indices")
+
+    keep = np.ones(m.shape[0], dtype=bool)
+    if out_idx.size:
+        keep[:] = False
+        keep[out_idx] = True
+    if in_idx.size:
+        keep &= np.diff(m[:, in_idx].indptr) > 0
+
+    m.data[np.repeat(~keep, np.diff(m.indptr))] = 0
+    m.eliminate_zeros()
+    return m
 
 
 def _path_with_supported_suffix(path, *, where: str) -> tuple[Path, str]:
@@ -188,6 +211,24 @@ class WeightMatrix:
             return cls.from_mat(mat_path)
 
     @classmethod
+    def from_feature_regrid(
+        cls,
+        in_grid,
+        out_grid,
+        in_indices=(),
+        out_indices=(),
+        kwargs=None,
+        atol=1e-12,
+        **job_kwargs,
+    ) -> "WeightMatrix":
+        """As from_regrid, keeping only rows in out_indices with weights on in_indices.
+
+        Empty indices do not filter. Weights with |w| <= atol are dropped, and the shape is kept.
+        """
+        wm = cls.from_regrid(in_grid, out_grid, kwargs, **job_kwargs)
+        return cls(_select_indices(wm.to_csr(), in_indices, out_indices, atol))
+
+    @classmethod
     def from_mat(cls, path) -> "WeightMatrix":
         """Load from eckit cached matrix .mat file."""
         return cls(_read_mat(Path(path).with_suffix(".mat")))
@@ -196,6 +237,41 @@ class WeightMatrix:
     def from_npz(cls, path) -> "WeightMatrix":
         """Load from scipy .npz file."""
         return cls(_read_npz(Path(path).with_suffix(".npz")))
+
+    @classmethod
+    def from_scrip_weights(
+        cls,
+        path,
+        nr="dst_grid_size",
+        nc="src_grid_size",
+        nnz="num_links",
+        ia="dst_address",
+        ja="src_address",
+        a="remap_matrix",
+        base=1,
+    ) -> "WeightMatrix":
+        """From SCRIP weights (netCDF, requires netCDF4): dimensions nr, nc and nnz, variables ia, ja (index base) and a"""
+        try:
+            import netCDF4
+        except ImportError as e:
+            raise ImportError("from_scrip_weights requires the netCDF4 module (pip install mir-python[netcdf])") from e
+
+        with netCDF4.Dataset(path) as ds:
+            ds.set_auto_mask(False)
+            shape = (ds.dimensions[nr].size, ds.dimensions[nc].size)
+            size = ds.dimensions[nnz].size
+            rows = np.asarray(ds.variables[ia][:], dtype=np.int64) - base
+            cols = np.asarray(ds.variables[ja][:], dtype=np.int64) - base
+            weights = np.asarray(ds.variables[a][:], dtype=np.float64)
+
+        if weights.ndim == 2 and weights.shape[1] == 1:
+            weights = weights[:, 0]
+        if not (rows.shape == cols.shape == weights.shape == (size,)):
+            raise ValueError(f"from_scrip_weights: expected {size} row/column indices and weights (one per link)")
+        if rows.size and (rows.min() < 0 or rows.max() >= shape[0] or cols.min() < 0 or cols.max() >= shape[1]):
+            raise ValueError(f"from_scrip_weights: indices out of the shape {shape} (index base {base})")
+
+        return cls(csr_array((weights, (rows, cols)), shape=shape))
 
     # --- serialisation ---
 

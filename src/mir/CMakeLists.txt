@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
+
 ### system headers
 
 include(CheckCSourceCompiles)
@@ -67,8 +70,6 @@ list(APPEND mir_srcs
     action/filter/StatisticsFilter.h
     action/filter/UnstructuredFilter.cc
     action/filter/UnstructuredFilter.h
-    action/interpolate/Gridded2GridDef.cc
-    action/interpolate/Gridded2GridDef.h
     action/interpolate/Gridded2GridSpec.cc
     action/interpolate/Gridded2GridSpec.h
     action/interpolate/Gridded2GriddedInterpolation.cc
@@ -105,8 +106,6 @@ list(APPEND mir_srcs
     action/interpolate/Gridded2RotatedReducedGGPLGiven.h
     action/interpolate/Gridded2RotatedRegularGG.cc
     action/interpolate/Gridded2RotatedRegularGG.h
-    action/interpolate/Gridded2TypedGrid.cc
-    action/interpolate/Gridded2TypedGrid.h
     action/interpolate/Gridded2UnrotatedGrid.cc
     action/interpolate/Gridded2UnrotatedGrid.h
     action/io/Copy.cc
@@ -138,6 +137,7 @@ list(APPEND mir_srcs
     action/plan/ActionPlan.cc
     action/plan/ActionPlan.h
     action/plan/Executor.cc
+    action/plan/Dump.h
     action/plan/Executor.h
     action/plan/Job.cc
     action/plan/Job.h
@@ -165,8 +165,8 @@ list(APPEND mir_srcs
     caching/InMemoryCacheStatistics.h
     caching/InMemoryCacheUsage.cc
     caching/InMemoryCacheUsage.h
-    caching/SharedMemoryKey.cc
-    caching/SharedMemoryKey.h
+    caching/Shmget.cc
+    caching/Shmget.h
     caching/WeightCache.cc
     caching/WeightCache.h
     caching/matrix/FileLoader.cc
@@ -219,8 +219,12 @@ list(APPEND mir_srcs
     data/space/SpaceLogarithmic.h
     grib/BasicAngle.cc
     grib/BasicAngle.h
+    grib/Compatibility.cc
+    grib/Compatibility.h
     grib/Config.cc
     grib/Config.h
+    grib/OutputKeys.cc
+    grib/OutputKeys.h
     grib/Packing.cc
     grib/Packing.h
     input/ArtificialInput.cc
@@ -249,8 +253,6 @@ list(APPEND mir_srcs
     input/GribStreamInput.h
     input/GridSpecInput.cc
     input/GridSpecInput.h
-    input/GriddefInput.cc
-    input/GriddefInput.h
     input/MIRInput.cc
     input/MIRInput.h
     input/MultiDimensionalGribFileInput.cc
@@ -263,53 +265,23 @@ list(APPEND mir_srcs
     input/RawInput.h
     input/VectorInput.cc
     input/VectorInput.h
-    iterator/UnstructuredIterator.cc
-    iterator/UnstructuredIterator.h
-    iterator/detail/RegularIterator.cc
-    iterator/detail/RegularIterator.h
     key/Area.cc
     key/Area.h
-    key/grid/ClassicPattern.cc
-    key/grid/ClassicPattern.h
     key/grid/Grid.cc
     key/grid/Grid.h
     key/grid/GridPattern.cc
     key/grid/GridPattern.h
-    key/grid/GridSpec.cc
-    key/grid/GridSpec.h
-    key/grid/GridSpecPattern.cc
-    key/grid/GridSpecPattern.h
-    key/grid/NamedClassic.cc
-    key/grid/NamedClassic.h
-    key/grid/NamedFromFile.cc
-    key/grid/NamedFromFile.h
     key/grid/NamedGrid.h
-    key/grid/NamedOctahedral.cc
-    key/grid/NamedOctahedral.h
-    key/grid/NamedRegular.cc
-    key/grid/NamedRegular.h
-    key/grid/OctahedralPattern.cc
-    key/grid/OctahedralPattern.h
-    key/grid/RegularLL.cc
-    key/grid/RegularLL.h
-    key/grid/RegularLLPattern.cc
-    key/grid/RegularLLPattern.h
-    key/grid/RegularPattern.cc
-    key/grid/RegularPattern.h
-    key/grid/TypedGrid.cc
-    key/grid/TypedGrid.h
-    key/intgrid/Automatic.cc
-    key/intgrid/Automatic.h
     key/intgrid/Intgrid.cc
     key/intgrid/Intgrid.h
     key/intgrid/NamedGrid.cc
     key/intgrid/NamedGrid.h
     key/intgrid/None.cc
     key/intgrid/None.h
+    key/intgrid/RegularGGFromTarget.cc
+    key/intgrid/RegularGGFromTarget.h
     key/intgrid/Source.cc
     key/intgrid/Source.h
-    key/resol/Resol.cc
-    key/resol/Resol.h
     key/style/CustomParametrisation.cc
     key/style/CustomParametrisation.h
     key/style/CustomStyle.cc
@@ -364,6 +336,8 @@ list(APPEND mir_srcs
     method/Method.h
     method/MethodWeighted.cc
     method/MethodWeighted.h
+    method/Restructure.cc
+    method/Restructure.h
     method/WeightMatrix.cc
     method/WeightMatrix.h
     method/gridbox/GridBoxAverage.cc
@@ -382,6 +356,8 @@ list(APPEND mir_srcs
     method/knn/NearestLSM.h
     method/knn/NearestNeighbour.cc
     method/knn/NearestNeighbour.h
+    method/knn/Pick.cc
+    method/knn/Pick.h
     method/knn/distance/ClimateFilter.cc
     method/knn/distance/ClimateFilter.h
     method/knn/distance/Cressman.cc
@@ -398,34 +374,12 @@ list(APPEND mir_srcs
     method/knn/distance/InverseDistanceWeightingSquared.h
     method/knn/distance/NearestLSM.cc
     method/knn/distance/NearestLSM.h
-    method/knn/distance/NearestLSMWithLowestIndex.cc
-    method/knn/distance/NearestLSMWithLowestIndex.h
     method/knn/distance/NearestNeighbour.cc
     method/knn/distance/NearestNeighbour.h
     method/knn/distance/NoDistanceWeighting.cc
     method/knn/distance/NoDistanceWeighting.h
     method/knn/distance/PseudoLaplace.cc
     method/knn/distance/PseudoLaplace.h
-    method/knn/pick/Distance.cc
-    method/knn/pick/Distance.h
-    method/knn/pick/DistanceAndNClosest.cc
-    method/knn/pick/DistanceAndNClosest.h
-    method/knn/pick/DistanceOrNClosest.cc
-    method/knn/pick/DistanceOrNClosest.h
-    method/knn/pick/LongestElementDiagonalAndNClosest.cc
-    method/knn/pick/LongestElementDiagonalAndNClosest.h
-    method/knn/pick/NClosest.cc
-    method/knn/pick/NClosest.h
-    method/knn/pick/NClosestOrNearest.cc
-    method/knn/pick/NClosestOrNearest.h
-    method/knn/pick/NearestNeighbourWithLowestIndex.cc
-    method/knn/pick/NearestNeighbourWithLowestIndex.h
-    method/knn/pick/Pick.cc
-    method/knn/pick/Pick.h
-    method/knn/pick/Sample.cc
-    method/knn/pick/Sample.h
-    method/knn/pick/SortedSample.cc
-    method/knn/pick/SortedSample.h
     method/nonlinear/Heaviest.cc
     method/nonlinear/Heaviest.h
     method/nonlinear/MissingIfAllMissing.cc
@@ -469,8 +423,6 @@ list(APPEND mir_srcs
     output/GribOutput.h
     output/GribStreamOutput.cc
     output/GribStreamOutput.h
-    output/GriddefOutput.cc
-    output/GriddefOutput.h
     output/MIROutput.cc
     output/MIROutput.h
     output/MultiDimensionalOutput.cc
@@ -505,22 +457,26 @@ list(APPEND mir_srcs
     param/SameParametrisation.h
     param/SimpleParametrisation.cc
     param/SimpleParametrisation.h
+    param/SpecParametrisation.cc
+    param/SpecParametrisation.h
     repres/Gridded.cc
     repres/Gridded.h
     repres/HEALPix.cc
     repres/HEALPix.h
     repres/IrregularLatlon.cc
     repres/IrregularLatlon.h
-    repres/Iterator.cc
-    repres/Iterator.h
+    repres/None.cc
+    repres/None.h
+    repres/RegularXY.cc
+    repres/RegularXY.h
     repres/Representation.cc
     repres/Representation.h
     repres/Spectral.cc
     repres/Spectral.h
+    repres/UnstructuredGrid.cc
+    repres/UnstructuredGrid.h
     repres/gauss/Gaussian.cc
     repres/gauss/Gaussian.h
-    repres/gauss/GaussianIterator.cc
-    repres/gauss/GaussianIterator.h
     repres/gauss/reduced/Classic.cc
     repres/gauss/reduced/Classic.h
     repres/gauss/reduced/FromPL.cc
@@ -555,36 +511,8 @@ list(APPEND mir_srcs
     repres/latlon/RegularLL.h
     repres/latlon/RotatedLL.cc
     repres/latlon/RotatedLL.h
-    repres/other/None.cc
-    repres/other/None.h
-    repres/other/UnstructuredGrid.cc
-    repres/other/UnstructuredGrid.h
-    repres/regular/Lambert.cc
-    repres/regular/Lambert.h
-    repres/regular/LambertAzimuthalEqualArea.cc
-    repres/regular/LambertAzimuthalEqualArea.h
-    repres/regular/Mercator.cc
-    repres/regular/Mercator.h
-    repres/regular/PolarStereographic.cc
-    repres/regular/PolarStereographic.h
-    repres/regular/RegularGrid.cc
-    repres/regular/RegularGrid.h
-    repres/regular/SpaceView.cc
-    repres/regular/SpaceView.h
     repres/sh/SphericalHarmonics.cc
     repres/sh/SphericalHarmonics.h
-    search/PointSearch.cc
-    search/PointSearch.h
-    search/Tree.cc
-    search/Tree.h
-    search/tree/TreeMapped.cc
-    search/tree/TreeMapped.h
-    search/tree/TreeMappedAnonymousMemory.cc
-    search/tree/TreeMappedAnonymousMemory.h
-    search/tree/TreeMappedFile.cc
-    search/tree/TreeMappedFile.h
-    search/tree/TreeMemory.cc
-    search/tree/TreeMemory.h
     stats/Comparator.cc
     stats/Comparator.h
     stats/Distribution.cc
@@ -676,36 +604,27 @@ list(APPEND mir_srcs
     util/IndexMapping.h
     util/Intersect.cc
     util/Intersect.h
-    util/Latitude.cc
-    util/Latitude.h
-    util/LatitudeIncrement.h
     util/Log.cc
     util/Log.h
-    util/LongitudeDouble.cc
-    util/LongitudeDouble.h
-    util/LongitudeFraction.cc
-    util/LongitudeFraction.h
-    util/LongitudeIncrement.h
+    util/LonLatToXYZ.cc
+    util/LonLatToXYZ.h
     util/MIRStatistics.cc
     util/MIRStatistics.h
     util/MeshGeneratorParameters.cc
     util/MeshGeneratorParameters.h
+    util/MissingValue.cc
+    util/MissingValue.h
     util/Mutex.h
     util/PlanParser.cc
     util/PlanParser.h
-    util/Point2ToPoint3.cc
-    util/Point2ToPoint3.h
-    util/PointLatLonT.h
     util/Regex.cc
     util/Regex.h
     util/Reorder.cc
     util/Reorder.h
     util/Rotation.cc
     util/Rotation.h
-    util/ScanningMode.cc
-    util/ScanningMode.h
-    util/Shape.cc
-    util/Shape.h
+    util/Search.cc
+    util/Search.h
     util/SpectralOrder.cc
     util/SpectralOrder.h
     util/SpectralOrderT.cc
@@ -714,8 +633,6 @@ list(APPEND mir_srcs
     util/Trace.h
     util/Translator.h
     util/Types.h
-    util/UnsupportedFunctionality.cc
-    util/UnsupportedFunctionality.h
     util/ValueMap.cc
     util/ValueMap.h
     util/Wind.cc
@@ -727,8 +644,6 @@ list(APPEND mir_srcs
     action/transform/InvtransScalar.h
     action/transform/InvtransVodTouv.cc
     action/transform/InvtransVodTouv.h
-    action/transform/ShToGridDef.cc
-    action/transform/ShToGridDef.h
     action/transform/ShToGridSpec.cc
     action/transform/ShToGridSpec.h
     action/transform/ShToGridded.cc
@@ -759,8 +674,6 @@ list(APPEND mir_srcs
     action/transform/ShToRotatedRegularGG.h
     action/transform/ShToRotatedRegularLL.cc
     action/transform/ShToRotatedRegularLL.h
-    action/transform/ShToTypedGrid.cc
-    action/transform/ShToTypedGrid.h
     action/transform/ShVodToUV.cc
     action/transform/ShVodToUV.h
     action/transform/TransCache.cc
@@ -790,168 +703,18 @@ list(APPEND mir_srcs
     stats/statistics/Integral.cc
     stats/statistics/Integral.h)
 
-if(mir_HAVE_PNG)
-    list(APPEND mir_srcs output/PNGOutput.cc output/PNGOutput.h)
-endif()
-
-if(mir_HAVE_NETCDF)
-    list(APPEND mir_srcs
-        input/NetcdfFileInput.cc
-        input/NetcdfFileInput.h
-        netcdf/Attribute.cc
-        netcdf/Attribute.h
-        netcdf/CellMethodInputVariable.cc
-        netcdf/CellMethodInputVariable.h
-        netcdf/CellMethodOutputVariable.cc
-        netcdf/CellMethodOutputVariable.h
-        netcdf/Codec.cc
-        netcdf/Codec.h
-        netcdf/CoordinateInputVariable.cc
-        netcdf/CoordinateInputVariable.h
-        netcdf/CoordinateOutputVariable.cc
-        netcdf/CoordinateOutputVariable.h
-        netcdf/DataInputVariable.cc
-        netcdf/DataInputVariable.h
-        netcdf/DataOutputVariable.cc
-        netcdf/DataOutputVariable.h
-        netcdf/Dimension.cc
-        netcdf/Dimension.h
-        netcdf/DummyInputVariable.cc
-        netcdf/DummyInputVariable.h
-        netcdf/DummyMatrix.cc
-        netcdf/DummyMatrix.h
-        netcdf/DummyVariable.h
-        netcdf/Endowed.cc
-        netcdf/Endowed.h
-        netcdf/Exceptions.cc
-        netcdf/Exceptions.h
-        netcdf/Dataset.cc
-        netcdf/Dataset.h
-        netcdf/GregorianCalendar.cc
-        netcdf/GregorianCalendar.h
-        netcdf/JulianCalendar.cc
-        netcdf/JulianCalendar.h
-        netcdf/AllLeapCalendar.cc
-        netcdf/AllLeapCalendar.h
-        netcdf/NoLeapCalendar.cc
-        netcdf/NoLeapCalendar.h
-        netcdf/NoneCalendar.cc
-        netcdf/NoneCalendar.h
-        netcdf/ProlepticCalendar.cc
-        netcdf/ProlepticCalendar.h
-        netcdf/ThreeSixtyCalendar.cc
-        netcdf/ThreeSixtyCalendar.h
-        netcdf/Calendar.cc
-        netcdf/Calendar.h
-        netcdf/PackingCodec.cc
-        netcdf/PackingCodec.h
-        netcdf/HyperCube.cc
-        netcdf/HyperCube.h
-        netcdf/InputAttribute.cc
-        netcdf/InputAttribute.h
-        netcdf/InputDimension.cc
-        netcdf/InputDimension.h
-        netcdf/InputDataset.cc
-        netcdf/InputDataset.h
-        netcdf/InputMatrix.cc
-        netcdf/InputMatrix.h
-        netcdf/InputVariable.cc
-        netcdf/InputVariable.h
-        netcdf/Mapper.h
-        netcdf/Matrix.cc
-        netcdf/Matrix.h
-        netcdf/MergeCoordinateMatrix.cc
-        netcdf/MergeCoordinateMatrix.h
-        netcdf/MergeCoordinateStep.cc
-        netcdf/MergeCoordinateStep.h
-        netcdf/MergeDataMatrix.cc
-        netcdf/MergeDataMatrix.h
-        netcdf/MergeDataStep.cc
-        netcdf/MergeDataStep.h
-        netcdf/MergePlan.cc
-        netcdf/MergePlan.h
-        netcdf/NCFile.cc
-        netcdf/NCFile.h
-        netcdf/NCFileCache.cc
-        netcdf/NCFileCache.h
-        netcdf/OutputAttribute.cc
-        netcdf/OutputAttribute.h
-        netcdf/OutputDimension.cc
-        netcdf/OutputDimension.h
-        netcdf/OutputDataset.cc
-        netcdf/OutputDataset.h
-        netcdf/OutputVariable.cc
-        netcdf/OutputVariable.h
-        netcdf/Remapping.cc
-        netcdf/Remapping.h
-        netcdf/Reshape.cc
-        netcdf/Reshape.h
-        netcdf/GridSpec.h
-        netcdf/GridSpec.cc
-        netcdf/RegularLL.h
-        netcdf/RegularLL.cc
-        netcdf/Rectilinear.h
-        netcdf/Rectilinear.cc
-        netcdf/Curvilinear.h
-        netcdf/Curvilinear.cc
-        netcdf/Field.h
-        netcdf/Field.cc
-        netcdf/ReshapeVariableStep.cc
-        netcdf/ReshapeVariableStep.h
-        netcdf/ScalarCoordinateInputVariable.cc
-        netcdf/ScalarCoordinateInputVariable.h
-        netcdf/ScalarCoordinateOutputVariable.cc
-        netcdf/ScalarCoordinateOutputVariable.h
-        netcdf/SimpleInputVariable.cc
-        netcdf/SimpleInputVariable.h
-        netcdf/SimpleOutputVariable.cc
-        netcdf/SimpleOutputVariable.h
-        netcdf/Step.cc
-        netcdf/Step.h
-        netcdf/Type.cc
-        netcdf/Type.h
-        netcdf/Curvilinear.cc
-        netcdf/Curvilinear.h
-        netcdf/UnstructuredGrid.cc
-        netcdf/UnstructuredGrid.h
-        netcdf/UpdateCoordinateStep.cc
-        netcdf/UpdateCoordinateStep.h
-        netcdf/Value.cc
-        netcdf/Value.h
-        netcdf/ValueT.cc
-        netcdf/ValueT.h
-        netcdf/Variable.cc
-        netcdf/Variable.h
-        netcdf/VirtualInputDimension.cc
-        netcdf/VirtualInputDimension.h
-        netcdf/VirtualOutputDimension.cc
-        netcdf/VirtualOutputDimension.h)
-endif()
-
 ecbuild_add_library(
     TARGET             mir
     INSTALL_HEADERS    LISTED
     HEADER_DESTINATION ${INSTALL_INCLUDE_DIR}/mir
     TEMPLATES          caching/InMemoryCache.cc
-    PUBLIC_LIBS        atlas eckit_linalg eckit_geometry eckit_option eckit eckit_geo eccodes
+    PUBLIC_LIBS        atlas eckit_linalg eckit_option eckit eckit_geo eccodes
     PUBLIC_INCLUDES    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src> $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/src>
     SOURCES            ${mir_srcs})
 
-if(mir_HAVE_METKIT)
-    target_link_libraries(mir PRIVATE metkit)
-endif()
-
-if(mir_HAVE_NETCDF)
-    target_link_libraries(mir PRIVATE NetCDF::NetCDF_C)
-endif()
-
-if(mir_HAVE_PNG)
-    target_link_libraries(mir PRIVATE PNG::PNG)
-endif()
-
 if (HAS_SYS_STAT_ST_CTIMESPEC)
     set_source_files_properties(
-        caching/SharedMemoryKey.cc
+        caching/Shmget.cc
         PROPERTIES
         COMPILE_DEFINITIONS HAS_SYS_STAT_ST_CTIMESPEC)
 endif()

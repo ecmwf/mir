@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/misc/CheckerBoard.h"
@@ -15,13 +7,17 @@
 #include <algorithm>
 #include <memory>
 #include <ostream>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::action {
@@ -29,6 +25,17 @@ namespace mir::action {
 
 bool CheckerBoard::sameAs(const Action& /*unused*/) const {
     return false;
+}
+
+
+void CheckerBoard::json(eckit::JSON& j) const {
+    // as used by execute
+    if (bool normalize = false; parametrisation().get("0-1", normalize)) {
+        j << "0-1" << normalize;
+    }
+    if (std::vector<size_t> frequencies; parametrisation().get("frequencies", frequencies)) {
+        j << "frequencies" << frequencies;
+    }
 }
 
 void CheckerBoard::print(std::ostream& out) const {
@@ -76,8 +83,8 @@ void CheckerBoard::execute(context::Context& ctx) const {
             }
         }
 
-        auto we = Longitude::GLOBE.value() / double(frequencies[0]);
-        auto ns = Latitude::GLOBE.value() / double(frequencies[1]);
+        auto we = LONGITUDE_GLOBE / double(frequencies[0]);
+        auto ns = LATITUDE_GLOBE / double(frequencies[1]);
 
         if (normalize) {
             maxvalue = 1;
@@ -101,16 +108,17 @@ void CheckerBoard::execute(context::Context& ctx) const {
             b %= v.size();
         }
 
-        for (const std::unique_ptr<repres::Iterator> it(representation->iterator()); it->next();) {
-            auto& v = values.at(it->index());
+        const auto& points = representation->canonicalGridUnrotated();
+        for (auto it = points.cbegin(); it; ++it) {
+            auto& v = values.at(it.index());
             if (!hasMissing || v != missingValue) {
-                const auto& p = it->pointUnrotated();
+                const auto p = std::get<PointLonLat>(*it);
 
-                Latitude lat  = Latitude::NORTH_POLE - p.lat();
-                Longitude lon = p.lon().normalise(Longitude::GREENWICH);
+                const auto lat = NORTH_POLE - p.lat();
+                const auto lon = PointLonLat::normalise_angle_to_minimum(p.lon(), 0.);
 
-                auto c = size_t(lat.value() / ns);
-                auto r = size_t(lon.value() / we);
+                auto c = size_t(lat / ns);
+                auto r = size_t(lon / we);
 
                 v = double(boxes[std::make_pair(r, c)]);
             }

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
+
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
   rev: v5.0.0
@@ -33,3 +36,12 @@ repos:
   - id: clang-format
     types_or: [c, c++]
     exclude: 'python/mir/src/_mir/_mir.cpp'
+- repo: https://github.com/fsfe/reuse-tool
+  rev: v6.2.0
+  hooks:
+  - id: reuse
+- repo: https://github.com/ecmwf/ci-infrastructure
+  rev: 03a1ae2c8a54a4e071d58ef260e65a2c662c58b7
+  hooks:
+  - id: check-ci-approval
+  - id: check-ci-result

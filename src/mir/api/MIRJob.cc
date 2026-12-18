@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/api/MIRJob.h"
@@ -16,11 +8,15 @@
 #include <sstream>
 
 #include "eckit/log/JSON.h"
+#include "eckit/utils/SafeCasts.h"
 #include "eckit/utils/Tokenizer.h"
 
+#include "mir/action/plan/ActionPlan.h"
 #include "mir/action/plan/Job.h"
 #include "mir/data/MIRField.h"
 #include "mir/input/MIRInput.h"
+#include "mir/output/EmptyOutput.h"
+#include "mir/param/SpecParametrisation.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
@@ -36,12 +32,30 @@ MIRJob::MIRJob() = default;
 MIRJob::~MIRJob() = default;
 
 
-void MIRJob::execute(input::MIRInput& input, output::MIROutput& output, util::MIRStatistics& statistics) const {
-
+namespace {
+bool compress(const MIRJob& job) {
     bool dont_compress = false;
-    get("dont-compress-plan", dont_compress);
+    job.get("dont-compress-plan", dont_compress);
+    return !dont_compress;
+}
+}  // namespace
 
-    action::Job(*this, input, output, !dont_compress).execute(statistics);
+
+void MIRJob::execute(input::MIRInput& input, output::MIROutput& output, util::MIRStatistics& statistics) const {
+    action::Job(*this, input, output, compress(*this)).execute(statistics);
+}
+
+
+std::string MIRJob::action_plan_json(input::MIRInput& input) const {
+    output::EmptyOutput output;
+    return action::Job(*this, input, output, compress(*this)).plan().json_str();
+}
+
+
+std::string MIRJob::grid_plan_json(input::MIRInput& input) const {
+    output::EmptyOutput output;
+    util::MIRStatistics statistics;
+    return action::Job(*this, input, output, compress(*this)).executeGridPlan(statistics);
 }
 
 
@@ -115,12 +129,59 @@ MIRJob& MIRJob::clear(const std::string& name) {
     const auto& rName = resolveAliases(name);
     Log::debug() << "MIRJob: clear '" << rName << "'" << std::endl;
     SimpleParametrisation::clear(rName);
+
+    // the interpolation options (by spec) go with it
+    if (rName == "interpolation") {
+        for (const auto& option : interpolationOptions_) {
+            SimpleParametrisation::clear(option);
+        }
+        interpolationOptions_.clear();
+    }
+    interpolationOptions_.erase(rName);
+
+    return *this;
+}
+
+
+void MIRJob::checkNotInterpolationOption(const std::string& name) const {
+    if (interpolationOptions_.count(name) != 0) {
+        throw exception::UserError("MIRJob: '" + name +
+                                   "' is set by the interpolation spec (interpolation options are set one way, by spec "
+                                   "or by option)");
+    }
+}
+
+
+MIRJob& MIRJob::setInterpolation(const std::string& value) {
+    clear("interpolation");
+
+    const auto spec = param::SpecParametrisation::parse(value, "interpolation");
+    for (const auto& [key, _] : spec) {
+        if (const std::string k = key; k != "interpolation" && has(k)) {
+            throw exception::UserError(
+                "MIRJob: '" + k +
+                "' is set by option and by the interpolation spec (interpolation options are set "
+                "one way, by spec or by option)");
+        }
+    }
+
+    Log::debug() << "MIRJob: set 'interpolation'='" << value << "'" << std::endl;
+    spec.set(static_cast<SimpleParametrisation&>(*this));  // (bypassing MIRJob::set)
+
+    for (const auto& [key, _] : spec) {
+        if (const std::string k = key; k != "interpolation") {
+            interpolationOptions_.insert(k);
+        }
+    }
+
     return *this;
 }
 
 
 template <class T>
 MIRJob& MIRJob::_setScalar(const std::string& name, const T& value) {
+    checkNotInterpolationOption(name);
+
     Log::debug() << "MIRJob: set '" << name << "'='" << value << "'" << std::endl;
     SimpleParametrisation::set(name, value);
     return *this;
@@ -129,6 +190,8 @@ MIRJob& MIRJob::_setScalar(const std::string& name, const T& value) {
 
 template <class T>
 MIRJob& MIRJob::_setVector(const std::string& name, const T& value, size_t outputCount) {
+    checkNotInterpolationOption(name);
+
     auto& out = Log::debug();
 
     out << "MIRJob: set '" << name << "'='";
@@ -149,43 +212,18 @@ MIRJob& MIRJob::_setVector(const std::string& name, const T& value, size_t outpu
 
 
 MIRJob& MIRJob::set(const std::string& name, const std::string& value) {
-    _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
+    const auto& rName = resolveAliases(name);
+    return rName == "interpolation" ? setInterpolation(value) : _setScalar(rName, resolveAliases(name, value));
 }
 
 
 MIRJob& MIRJob::set(const std::string& name, const char* value) {
-    _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
+    return set(name, std::string(value));
 }
 
 
 MIRJob& MIRJob::set(const std::string& name, float value) {
     _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
-}
-
-
-MIRJob& MIRJob::set(const std::string& name, bool value) {
-    _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
-}
-
-
-MIRJob& MIRJob::set(const std::string& name, long value) {
-    _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
-}
-
-MIRJob& MIRJob::set(const std::string& name, long long value) {
-    _setScalar(resolveAliases(name), resolveAliases(name, value));
-    return *this;
-}
-
-MIRJob& MIRJob::set(const std::string& name, size_t value) {
-    ASSERT(static_cast<size_t>(static_cast<long>(value)) == value);
-
-    _setScalar(resolveAliases(name), static_cast<long>(value));
     return *this;
 }
 
@@ -202,6 +240,36 @@ MIRJob& MIRJob::set(const std::string& name, int value) {
 }
 
 
+MIRJob& MIRJob::set(const std::string& name, long value) {
+    _setScalar(resolveAliases(name), resolveAliases(name, value));
+    return *this;
+}
+
+
+MIRJob& MIRJob::set(const std::string& name, long long value) {
+    _setScalar(resolveAliases(name), resolveAliases(name, value));
+    return *this;
+}
+
+
+MIRJob& MIRJob::set(const std::string& name, bool value) {
+    _setScalar(resolveAliases(name), resolveAliases(name, value));
+    return *this;
+}
+
+
+MIRJob& MIRJob::set(const std::string& name, size_t value) {
+    _setScalar(resolveAliases(name), eckit::into_signed(value));
+    return *this;
+}
+
+
+MIRJob& MIRJob::set(const std::string& name, const std::vector<bool>& v) {
+    _setVector(resolveAliases(name), v);
+    return *this;
+}
+
+
 MIRJob& MIRJob::set(const std::string& name, const std::vector<int>& value) {
     _setVector(resolveAliases(name), resolveAliases(name, value));
     return *this;
@@ -213,10 +281,12 @@ MIRJob& MIRJob::set(const std::string& name, const std::vector<long>& v) {
     return *this;
 }
 
+
 MIRJob& MIRJob::set(const std::string& name, const std::vector<long long>& v) {
     _setVector(resolveAliases(name), v);
     return *this;
 }
+
 
 MIRJob& MIRJob::set(const std::string& name, const std::vector<size_t>& value) {
     _setVector(resolveAliases(name), resolveAliases(name, value));

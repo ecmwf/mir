@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/NearestLSM.h"
@@ -32,8 +24,7 @@ NearestLSM::NearestLSM(const param::MIRParametrisation& parametrisation, const l
 }
 
 
-void NearestLSM::operator()(size_t ip, const Point3& /*unused*/,
-                            const std::vector<search::PointSearch::PointValueType>& neighbours,
+void NearestLSM::operator()(size_t ip, const PointXYZ& /*unused*/, const eckit::geo::Search::Neighbours& neighbours,
                             std::vector<WeightMatrix::Triplet>& triplets) const {
 
     ASSERT(!neighbours.empty());
@@ -44,7 +35,7 @@ void NearestLSM::operator()(size_t ip, const Point3& /*unused*/,
     bool foundSameType = false;
 
     for (const auto& p : neighbours) {
-        jp = p.payload();
+        jp = p.index;
         ASSERT(jp < imask_.size());
 
         if (omask_[ip] == imask_[jp]) {
@@ -54,7 +45,7 @@ void NearestLSM::operator()(size_t ip, const Point3& /*unused*/,
     }
 
     if (!foundSameType) {
-        jp = neighbours.front().payload();
+        jp = neighbours.front().index;
     }
 
     triplets.assign(1, {ip, jp, 1.});
@@ -84,7 +75,8 @@ void NearestLSM::hash(eckit::MD5& h) const {
 }
 
 
-static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance("nearest-lsm");
+static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance1("nearest-lsm");
+static const DistanceWeightingWithLSMBuilder<NearestLSM> __distance2("nearest-lsm-with-lowest-index");
 
 
 }  // namespace mir::method::knn::distance

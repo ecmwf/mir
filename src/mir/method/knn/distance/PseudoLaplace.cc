@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/PseudoLaplace.h"
@@ -15,7 +7,6 @@
 #include <sstream>
 
 #include "eckit/log/JSON.h"
-
 #include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
@@ -28,8 +19,7 @@ namespace mir::method::knn::distance {
 PseudoLaplace::PseudoLaplace(const param::MIRParametrisation& /*unused*/) {}
 
 
-void PseudoLaplace::operator()(size_t ip, const Point3& point,
-                               const std::vector<search::PointSearch::PointValueType>& neighbours,
+void PseudoLaplace::operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,
                                std::vector<WeightMatrix::Triplet>& triplets) const {
     ASSERT(!neighbours.empty());
     auto npts = neighbours.size();
@@ -38,7 +28,7 @@ void PseudoLaplace::operator()(size_t ip, const Point3& point,
     triplets.reserve(npts);
 
     // calculate coefficients
-    std::vector<Point3> D(npts);
+    std::vector<PointXYZ> D(npts);
 
     double Ixx = 0;
     double Ixy = 0;
@@ -51,11 +41,11 @@ void PseudoLaplace::operator()(size_t ip, const Point3& point,
     double Rz  = 0;
 
     for (size_t j = 0; j < npts; ++j) {
-        D[j] = Point3::sub(neighbours[j].point(), point);
+        D[j] = neighbours[j].point - point;
 
-        auto dx = D[j][XYZCOORDS::XX];
-        auto dy = D[j][XYZCOORDS::YY];
-        auto dz = D[j][XYZCOORDS::ZZ];
+        auto dx = D[j].X();
+        auto dy = D[j].Y();
+        auto dz = D[j].Z();
 
         Ixx += dx * dx;
         Ixy += dx * dy;
@@ -75,24 +65,24 @@ void PseudoLaplace::operator()(size_t ip, const Point3& point,
     auto b = Ixz * Ixz * Iyy - 2. * Ixy * Ixz * Iyz + Ixx * Iyz * Iyz + Ixy * Ixy * Izz - Ixx * Iyy * Izz;
 
     if (eckit::types::is_approximately_equal(a, 0.) || eckit::types::is_approximately_equal(b, 0.)) {
-        triplets.emplace_back(ip, neighbours[0].payload(), 1.);
+        triplets.emplace_back(ip, neighbours[0].index, 1.);
         return;
     }
 
-    Point3 L{
+    PointXYZ L{
         (-(Iyz * Iyz * Rx) + Iyy * Izz * Rx + Ixz * Iyz * Ry - Ixy * Izz * Ry - Ixz * Iyy * Rz + Ixy * Iyz * Rz) / a,
         (Ixz * Iyz * Rx - Ixy * Izz * Rx - Ixz * Ixz * Ry + Ixx * Izz * Ry + Ixy * Ixz * Rz - Ixx * Iyz * Rz) / b,
         (-(Ixz * Iyy * Rx) + Ixy * Iyz * Rx + Ixy * Ixz * Ry - Ixx * Iyz * Ry - Ixy * Ixy * Rz + Ixx * Iyy * Rz) / a};
 
     double sum = 0;
     for (size_t j = 0; j < npts; ++j) {
-        auto weight = 1. + Point3::dot(L, D[j]);
-        triplets.emplace_back(ip, neighbours[j].payload(), weight);
+        auto weight = 1. + dot(L, D[j]);
+        triplets.emplace_back(ip, neighbours[j].index, weight);
         sum += weight;
     }
 
     if (eckit::types::is_approximately_equal(sum, 0.)) {
-        triplets = {{ip, neighbours[0].payload(), 1.}};
+        triplets = {{ip, neighbours[0].index, 1.}};
         return;
     }
 

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -17,9 +9,18 @@
 #include <cstddef>
 #include <limits>
 #include <ostream>
+#include <type_traits>
 
 
 namespace mir::stats::detail {
+
+
+template <typename T>
+struct is_complex : std::false_type {};
+
+
+template <typename T>
+struct is_complex<std::complex<T>> : std::true_type {};
 
 
 /**
@@ -55,15 +56,28 @@ public:
         count_ = 0;
     }
 
-    T centralMoment1() const { return count_ < 1 ? T(0) : T(M1_) / T(count_); }
+    T centralMoment1() const { return T(0); }
     T centralMoment2() const { return count_ < 1 ? T(0) : T(M2_) / T(count_); }
     T centralMoment3() const { return count_ < 1 ? T(0) : T(M3_) / T(count_); }
     T centralMoment4() const { return count_ < 1 ? T(0) : T(M4_) / T(count_); }
 
-    T mean() const { return count_ < 1 ? std::numeric_limits<T>::quiet_NaN() : M1_; }
+    T mean() const {
+        if (count_ > 0) {
+            return M1_;
+        }
+
+        // std::numeric_limits has no std::complex specialisation (its quiet_NaN would be zero)
+        if constexpr (is_complex<T>::value) {
+            constexpr auto nan = std::numeric_limits<typename T::value_type>::quiet_NaN();
+            return {nan, nan};
+        }
+        else {
+            return std::numeric_limits<T>::quiet_NaN();
+        }
+    }
     T variance() const { return count_ < 2 ? T(0) : T(M2_) / T(count_ - 1); }
-    T skewness() const { return count_ < 2 ? T(0) : T(M3_) * std::sqrt(T(count_)) / std::pow(M2_, 1.5); }
-    T kurtosis() const { return count_ < 2 ? T(0) : T(M4_) * T(count_) / T(M2_ * M2_) - 3.; }
+    T skewness() const { return count_ < 2 ? T(0) : T(M3_) * std::sqrt(T(count_)) / std::pow(M2_, T(1.5)); }
+    T kurtosis() const { return count_ < 2 ? T(0) : T(M4_) * T(count_) / T(M2_ * M2_) - T(3); }
     T standardDeviation() const { return std::sqrt(variance()); }
 
     T difference(const T& a, const T& b) const { return std::abs(a - b); }
@@ -73,8 +87,8 @@ public:
         const T n    = T(count_ + 1);
         const T dx   = v - M1_;
         const T dx_n = dx / n;
-        M4_ += -4. * dx_n * M3_ + 6. * dx_n * dx_n * M2_ + n1 * (n1 * n1 - n1 + 1.) * dx_n * dx_n * dx_n * dx;
-        M3_ += -3. * dx_n * M2_ + n1 * (n1 - 1.) * dx_n * dx_n * dx;
+        M4_ += T(-4) * dx_n * M3_ + T(6) * dx_n * dx_n * M2_ + n1 * (n1 * n1 - n1 + T(1)) * dx_n * dx_n * dx_n * dx;
+        M3_ += T(-3) * dx_n * M2_ + n1 * (n1 - T(1)) * dx_n * dx_n * dx;
         M2_ += n1 * dx_n * dx;
         M1_ += dx_n;
 
@@ -89,8 +103,9 @@ public:
             const T dx   = other.M1_ - M1_;
             const T dx_n = dx / n;
             M4_ += other.M4_ + n1 * n2 * (n1 * n1 - n1 * n2 + n2 * n2) * dx_n * dx_n * dx_n * dx +
-                   6. * (n1 * n1 * other.M2_ + n2 * n2 * M2_) * dx_n * dx_n + 4. * (n1 * other.M3_ - n2 * M3_) * dx_n;
-            M3_ += other.M3_ + n1 * n2 * (n1 - n2) * dx_n * dx_n * dx + 3. * (n1 * other.M2_ - n2 * M2_) * dx_n;
+                   T(6) * (n1 * n1 * other.M2_ + n2 * n2 * M2_) * dx_n * dx_n +
+                   T(4) * (n1 * other.M3_ - n2 * M3_) * dx_n;
+            M3_ += other.M3_ + n1 * n2 * (n1 - n2) * dx_n * dx_n * dx + T(3) * (n1 * other.M2_ - n2 * M2_) * dx_n;
             M2_ += other.M2_ + n1 * n2 * dx_n * dx;
             M1_ += n2 * dx_n;
         }

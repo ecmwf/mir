@@ -1,0 +1,22 @@
+# input
+param=28,levtype=sfc
+# post-process
+--grid=0.5/0.5 --area=90/0/-90/359.5
+# action-plan
+[{"type":"interpolate.grid2regular-ll","interpolation":"nearest-neighbour","distance-tolerance":1,"distance-weighting":"nearest-neighbour","lsm-weight-adjustment":0.2,"nearest-method":"nearest-neighbour-with-lowest-index","non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"cropping":[90,0,-90,359.5],"grid":[0.5,0.5],"area":[90,0,-90,359.5]},{"type":"save"}]
+# grid-plan
+[{"grid":"O1280"},{"grid":[0.5,0.5]},{"grid":[0.5,0.5]}]
+# grib_get
+numberOfValues=259920
+gridType=regular_ll
+numberOfDataPoints=259920
+Ni=720
+Nj=361
+latitudeOfFirstGridPointInDegrees=90
+longitudeOfFirstGridPointInDegrees=0
+latitudeOfLastGridPointInDegrees=-90
+longitudeOfLastGridPointInDegrees=359.5
+iDirectionIncrementInDegrees=0.5
+jDirectionIncrementInDegrees=0.5
+iScansNegatively=0
+jScansPositively=0

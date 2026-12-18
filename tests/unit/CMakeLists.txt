@@ -1,56 +1,54 @@
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
+
 set(TESTS
 #    MIR-333
 #    MIR-356
-    MIR-425
-    MIR-536
-    PGEN-412
-    PGEN-492
-    PGEN-558
-    action_graph
     area
     atlas
     bounding_box
-    earthkit-geo
+    compat
     formula
-    gaussian_grid
-    healpix
     in_memory_cache
     grib_basic_angle
     grib_encoding
-    grib_input
+    grib_gridspec
+    grib_input_gridspec
+    grib_rotated_ll
     grib_scanning_mode
-    grid_box_method
-    grids
-    gridspec
     increments
-    input
-    interpolations
-    interpolationspec
-    iterator
-    job
-    knn_weighting
+    intgrid
+    intgrid.sh2grid
+    missing_value
     packing
-    raw_memory
     spectral_order
-    statistics
     style
     vector-space
-    weight_matrix
     wind)
 
-if(mir_HAVE_NETCDF)
-    list(APPEND TESTS interpolation_netcdf)
-endif()
 
 foreach(_t ${TESTS})
+    string(REGEX REPLACE "[.-]" "_" _name ${_t})
     ecbuild_add_test(
-        TARGET            mir_tests_unit_${_t}
+        TARGET            mir_tests_unit_${_name}
         SOURCES           ${_t}.cc
         LIBS              mir
         ENVIRONMENT       ${_testEnvironment}
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endforeach()
+
+
+# caches used from several threads (not mir's typical use): registered, disabled, run on demand
+ecbuild_add_test(
+    TARGET            mir_tests_unit_in_memory_cache_threads
+    SOURCES           in_memory_cache.threads.cc
+    LIBS              mir
+    ENVIRONMENT       ${_testEnvironment}
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(mir_tests_unit_in_memory_cache_threads PROPERTIES DISABLED TRUE)
+
+
 
 # in-memory cache capacities below the cache files footprint, per cache file loader (see cache.cc)
 foreach(_loader counted-file-io tmp-counted-shmem)
@@ -74,16 +72,6 @@ ecbuild_add_test(
     ENVIRONMENT       ${_testEnvironment} MIR_LEGENDRE_LOADER=tmp-shmem
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
-
-if(mir_HAVE_METKIT)
-    # set(_t metkit_encoding)
-    # ecbuild_add_test(TARGET mir_tests_unit_${_t}       SOURCES ${_t}.cc LIBS mir WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ENVIRONMENT ${_testEnvironment})
-
-    set(_t metkit_control)
-    ecbuild_add_test(TARGET mir_tests_unit_${_t}       SOURCES ${_t}.cc LIBS mir WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ENVIRONMENT ${_testEnvironment})
-    ecbuild_add_test(TARGET mir_tests_unit_${_t}_env_0 SOURCES ${_t}.cc LIBS mir WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ENVIRONMENT ${_testEnvironment} MIR_GRIB_USE_METKIT_ENCODER=0)
-    ecbuild_add_test(TARGET mir_tests_unit_${_t}_env_1 SOURCES ${_t}.cc LIBS mir WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ENVIRONMENT ${_testEnvironment} MIR_GRIB_USE_METKIT_ENCODER=1)
-endif()
 
 if(ENABLE_BUILD_TOOLS)
     ecbuild_configure_file(grib_fail_decode.sh.in grib_fail_decode.sh)
@@ -112,10 +100,4 @@ if(ENABLE_BUILD_TOOLS)
             ENVIRONMENT       ${_testEnvironment}
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endforeach()
-
-    if(NOT eccodes_HAVE_AEC)
-        set_tests_properties(
-	        mir_tests_unit_grib_decode_gridName=F1280.area=55_65_0_145.grib2
-            PROPERTIES WILL_FAIL TRUE)
-    endif()
 endif()

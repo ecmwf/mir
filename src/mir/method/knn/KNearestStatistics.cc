@@ -1,20 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/KNearestStatistics.h"
 
 #include <ostream>
 
-#include "mir/method/knn/pick/Pick.h"
+#include "eckit/log/JSON.h"
+
 #include "mir/method/solver/Statistics.h"
 #include "mir/param/MIRParametrisation.h"
 #include "mir/stats/Field.h"
@@ -25,14 +18,10 @@ namespace mir::method::knn {
 
 
 KNearestStatistics::KNearestStatistics(const param::MIRParametrisation& param) :
-    KNearestNeighbours(param), distanceWeighting_(param) {
-    std::string method = "nclosest-or-nearest";
-    param.get("nearest-method", method);
-    pick_.reset(pick::PickFactory::build(method, param));
+    KNearestNeighbours(param, "nclosest-or-nearest"), distanceWeighting_(param), interpolationStatistics_("maximum") {
 
-    std::string stats = "maximum";
-    param.get("interpolation-statistics", stats);
-    setSolver(new solver::Statistics(param, stats::FieldFactory::build(stats, param)));
+    param.get("interpolation-statistics", interpolationStatistics_);
+    setSolver(new solver::Statistics(param, stats::FieldFactory::build(interpolationStatistics_, param)));
 }
 
 
@@ -43,13 +32,14 @@ const char* KNearestStatistics::type() const {
 
 bool KNearestStatistics::sameAs(const Method& other) const {
     const auto* o = dynamic_cast<const KNearestStatistics*>(&other);
-    return (o != nullptr) && KNearestStatistics::sameAs(other);
+    return (o != nullptr) && interpolationStatistics_ == o->interpolationStatistics_ &&
+           KNearestNeighbours::sameAs(other);
 }
 
 
-const pick::Pick& KNearestStatistics::pick() const {
-    ASSERT(pick_);
-    return *pick_;
+void KNearestStatistics::json(eckit::JSON& j) const {
+    KNearestNeighbours::json(j);
+    j << "interpolation-statistics" << interpolationStatistics_;
 }
 
 

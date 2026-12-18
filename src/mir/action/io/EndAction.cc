@@ -1,18 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/io/EndAction.h"
 
 #include <ostream>
+
+#include "eckit/log/JSON.h"
+#include "eckit/utils/StringTools.h"
 
 #include "mir/output/MIROutput.h"
 
@@ -26,8 +21,14 @@ EndAction::EndAction(const param::MIRParametrisation& param, output::MIROutput& 
 
 bool EndAction::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const EndAction*>(&other);
-    return (o != nullptr) && output_.sameAs(o->output_) &&
+    return (o != nullptr) && type() == o->type() && output_.sameAs(o->output_) &&
            o->output_.sameParametrisation(parametrisation(), o->parametrisation());
+}
+
+
+std::string EndAction::type() const {
+    // not built by ActionFactory, so not by spec either
+    return eckit::StringTools::lower(name());
 }
 
 
@@ -42,6 +43,11 @@ void EndAction::print(std::ostream& out) const {
         out << ",";
     }
     out << "output=" << output() << "]";
+}
+
+
+void EndAction::json(eckit::JSON& j) const {
+    output().jsonParametrisation(j, parametrisation());
 }
 
 

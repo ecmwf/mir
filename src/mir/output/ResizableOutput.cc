@@ -1,18 +1,9 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/output/ResizableOutput.h"
 
-#include <memory>
 #include <ostream>
 
 #include "eckit/geo/Grid.h"
@@ -36,19 +27,17 @@ size_t ResizableOutput::save(const param::MIRParametrisation& /*param*/, context
     field.validate();
 
     // save metadata
-    std::unique_ptr<const eckit::geo::Grid> grid(
-        eckit::geo::GridFactory::build(repres::RepresentationHandle(field.representation())->spec()));
-    ASSERT(grid);
-
-    metadata_.set("grid", grid->spec_str());
+    repres::RepresentationHandle repres(field.representation());
+    metadata_.set("grid", repres->spec().str());
     if (field.hasMissing()) {
         metadata_.set("missing_value", field.missingValue());
     }
 
     // save data
     ASSERT(field.dimensions() == 1);
-    ASSERT(field.values(0).size() == grid->size());
+    ASSERT(field.values(0).size() == repres->grid().size());
     values_ = field.values(0);
+    repres->reorderFromCanonical(values_);
 
     return values_.size() * sizeof(double);
 }

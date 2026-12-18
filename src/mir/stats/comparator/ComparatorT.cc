@@ -1,22 +1,16 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/stats/comparator/ComparatorT.h"
 
 #include <cmath>
 #include <ostream>
+#include <variant>
+
+#include "eckit/geo/Grid.h"
 
 #include "mir/data/MIRField.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/stats/detail/AngleT.h"
 #include "mir/stats/detail/CentralMomentsT.h"
@@ -50,10 +44,11 @@ std::string ComparatorT<STATS>::execute(const data::MIRField& field1, const data
         }
         ASSERT(rep1->numberOfPoints() == values1.size());
 
-        for (const std::unique_ptr<repres::Iterator> it(rep1->iterator()); it->next();) {
-            const auto& p = it->pointUnrotated();
-            auto v1       = values1.at(it->index());
-            auto v2       = values2.at(it->index());
+        const auto& points = rep1->canonicalGridUnrotated();
+        for (auto it = points.cbegin(); it; ++it) {
+            const auto p = std::get<PointLonLat>(*it);
+            auto v1      = values1.at(it.index());
+            auto v2      = values2.at(it.index());
 
             bool bad  = ignoreAboveLatitude_ < p.lat() || p.lat() < ignoreBelowLatitude_;
             auto diff = bad ? 0. : STATS::difference(v1, v2);

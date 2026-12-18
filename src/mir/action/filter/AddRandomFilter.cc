@@ -1,18 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/AddRandomFilter.h"
 
 #include <limits>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
@@ -25,16 +19,19 @@ namespace mir::action::filter {
 
 
 AddRandomFilter::AddRandomFilter(const param::MIRParametrisation& param) : Action(param) {
-    std::string addRandom;
-    param.get("add-random", addRandom);
-
-    distribution_.reset(stats::DistributionFactory::build(addRandom));
+    param.get("add-random", addRandom_);
+    distribution_.reset(stats::DistributionFactory::build(addRandom_));
     ASSERT(distribution_);
 }
 
 
 bool AddRandomFilter::sameAs(const Action& /*unused*/) const {
     return false;
+}
+
+
+void AddRandomFilter::json(eckit::JSON& j) const {
+    j << "add-random" << addRandom_;
 }
 
 

@@ -1,19 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/Limiter.h"
 
 #include <algorithm>
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/config/LibMir.h"
@@ -29,23 +23,29 @@ namespace mir::action::filter {
 static const ActionBuilder<Limiter> __action("filter.limiter");
 
 
-Limiter::Limiter(const param::MIRParametrisation& param) : Action(param) {
-    static const grib::Config config(LibMir::configFile(LibMir::config_file::LIMITER), false);
-    const auto& limits = config.find(param);
+Limiter::Limiter(const param::MIRParametrisation& param) : Action(param), minimum_(-1.e30), maximum_(1.e30) {
+    // as given, or as configured (by parameter, only if needed), or unlimited
+    if (!param.has("limiter-minimum") || !param.has("limiter-maximum")) {
+        static const grib::Config config(LibMir::configFile(LibMir::config_file::LIMITER), false);
+        const auto& limits = config.find(param);
 
-    auto get = [](const param::MIRParametrisation& param, const std::string& key, double dfault) -> double {
-        auto value = dfault;
-        param.get(key, value);
-        return value;
-    };
+        limits.get("minimum", minimum_);
+        limits.get("maximum", maximum_);
+    }
 
-    minimum_ = get(param, "limiter-minimum", get(limits, "minimum", -1.e30));
-    maximum_ = get(param, "limiter-maximum", get(limits, "maximum", 1.e30));
+    param.get("limiter-minimum", minimum_);
+    param.get("limiter-maximum", maximum_);
 
     if (minimum_ > maximum_) {
         throw exception::UserError("Limiter: minimum (" + std::to_string(minimum_) +
                                    ") cannot be greater than maximum (" + std::to_string(maximum_) + ")");
     }
+}
+
+
+void Limiter::json(eckit::JSON& j) const {
+    j << "limiter-minimum" << minimum_;
+    j << "limiter-maximum" << maximum_;
 }
 
 

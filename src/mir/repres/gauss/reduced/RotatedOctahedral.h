@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -77,12 +69,12 @@ private:
 
     // -- Overridden methods
 
-    Iterator* iterator() const override;
     void fillGrib(grib_info&) const override;
     void fillSpec(CustomSpec&) const override;
     atlas::Grid atlasGrid() const override;
 
     std::string intersectionOnCrop() const override { return "input-contains-output-check"; }
+    util::Domain geographicDomain() const override;
     const Gridded* croppedRepresentation(const util::BoundingBox&) const override;
 
     void makeName(std::ostream&) const override;

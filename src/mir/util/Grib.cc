@@ -1,24 +1,16 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/util/Grib.h"
 
-#include <algorithm>
 #include <cstring>
 #include <ios>
 #include <sstream>
 #include <utility>
 
 #include "eckit/config/Resource.h"
+#include "eckit/geo/order/RegularScan.h"
 
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
@@ -38,122 +30,63 @@ bool grib_call(int e, const char* call, bool NOT_FOUND_IS_OK) {
 }
 
 
+namespace {
+
+
+enum ScanningMode : long
+{
+    iScansNegatively       = 1 << 7,
+    jScansPositively       = 1 << 6,
+    jPointsAreConsecutive  = 1 << 5,
+    alternativeRowScanning = 1 << 4
+};
+
+
+}  // namespace
+
+
+const std::string& grib_order_default() {
+    static const std::string order{"i+j-"};
+    return order;
+}
+
+
+std::string grib_order(const std::string& order) {
+    auto checked = order.empty() ? grib_order_default() : order;
+    grib_order_to_scanning_mode(checked);
+    return checked;
+}
+
+
 long grib_order_to_scanning_mode(const std::string& order) {
     if (order.empty()) {
-        throw mir::exception::SeriousBug("grib_order_to_scanning_mode: empty order");
+        throw mir::exception::UserError("grib_order_to_scanning_mode: empty order");
     }
 
-    auto alternativeRowScanning = order.find("i+-") != std::string::npos || order.find("i-+") != std::string::npos;
-    auto jPointsAreConsecutive  = order.front() == 'j';
-    auto jScansPositively       = order.find("j+") != std::string::npos;
-    auto iScansNegatively       = order.find("i-") != std::string::npos;
+    const eckit::geo::order::RegularScan scan(order);  // throws if unknown
 
-    return (alternativeRowScanning ? (1 << 4) : 0) |  //
-           (jPointsAreConsecutive ? (1 << 5) : 0) |   //
-           (jScansPositively ? (1 << 6) : 0) |        //
-           (iScansNegatively ? (1 << 7) : 0);
+    // alternating rows, or columns (if j is consecutive)
+    return (scan.is_scan_alternating() ? alternativeRowScanning : 0) |  //
+           (scan.is_scan_i_then_j() ? 0 : jPointsAreConsecutive) |      //
+           (scan.is_scan_j_positive() ? jScansPositively : 0) |         //
+           (scan.is_scan_i_positive() ? 0 : iScansNegatively);
 }
 
 
-void grib_reorder(std::vector<double>& values, const std::string& order, size_t Ni, size_t Nj) {
-    using mir::Log;
+void grib_fill_scanning_mode(grib_info& info, const std::string& order) {
+    const auto mode = grib_order_to_scanning_mode(order);
 
-    auto scanningMode = grib_order_to_scanning_mode(order);
-    if (scanningMode == 0) {
-        // order is already the expected (canonical)
-        return;
+    info.grid.iScansNegatively = (mode & iScansNegatively) != 0 ? 1 : 0;
+    if (info.grid.iScansNegatively != 0) {
+        std::swap(info.grid.longitudeOfFirstGridPointInDegrees, info.grid.longitudeOfLastGridPointInDegrees);
     }
 
-    enum
-    {
-        iScansNegatively       = 1 << 7,
-        jScansPositively       = 1 << 6,
-        jPointsAreConsecutive  = 1 << 5,
-        alternativeRowScanning = 1 << 4
-    };
-
-    auto scanningModeAsString = [](long mode) {
-        std::ostringstream os;
-        os << "scanningMode=" << mode << " (0x" << std::hex << mode << std::dec << ")";
-        return os.str();
-    };
-
-    auto current(scanningModeAsString(scanningMode));
-    auto canonical(scanningModeAsString(0));
-
-    ASSERT(Ni > 0);
-    ASSERT(Nj > 0);
-    ASSERT(values.size() == Ni * Nj);
-
-    std::vector<double> out(values.size());
-
-    if (scanningMode == jScansPositively) {
-        Log::warning() << "LatLon::reorder " << current << " to " << canonical << std::endl;
-        size_t count = 0;
-        for (size_t j = Nj; j > 0; --j) {
-            for (size_t i = 0; i < Ni; ++i) {
-                out[count++] = values[(j - 1) * Ni + i];
-            }
-        }
-        ASSERT(count == out.size());
-        std::swap(values, out);
-        return;
+    info.grid.jScansPositively = (mode & jScansPositively) != 0 ? 1 : 0;
+    if (info.grid.jScansPositively != 0) {
+        std::swap(info.grid.latitudeOfFirstGridPointInDegrees, info.grid.latitudeOfLastGridPointInDegrees);
     }
 
-    if (scanningMode == iScansNegatively) {
-        Log::warning() << "LatLon::reorder " << current << " to " << canonical << std::endl;
-        size_t count = 0;
-        for (size_t j = 0; j < Nj; ++j) {
-            for (size_t i = Ni; i > 0; --i) {
-                out[count++] = values[j * Ni + (i - 1)];
-            }
-        }
-        ASSERT(count == out.size());
-        std::swap(values, out);
-        return;
-    }
-
-    if (scanningMode == (iScansNegatively | jScansPositively)) {
-        Log::warning() << "LatLon::reorder " << current << " to " << canonical << std::endl;
-        size_t count = 0;
-        for (size_t j = Nj; j > 0; --j) {
-            for (size_t i = Ni; i > 0; --i) {
-                out[count++] = values[(j - 1) * Ni + (i - 1)];
-            }
-        }
-        ASSERT(count == out.size());
-        std::swap(values, out);
-        return;
-    }
-
-    std::ostringstream os;
-    os << "grib_reorder " << current << " not supported";
-    Log::error() << os.str() << std::endl;
-    throw mir::exception::SeriousBug(os.str());
-}
-
-
-void grib_get_unique_missing_value(const std::vector<double>& values, double& missingValue) {
-    ASSERT(!values.empty());
-
-    // check if it's unique, otherwise a high then a low value
-    if (std::find(values.begin(), values.end(), missingValue) == values.end()) {
-        return;
-    }
-
-    auto mm = std::minmax_element(values.begin(), values.end());
-
-    missingValue = *(mm.second) + 1.;
-    if (missingValue == missingValue) {
-        return;
-    }
-
-    missingValue = *(mm.first) - 1.;
-    if (missingValue == missingValue) {
-        return;
-    }
-
-    throw mir::exception::SeriousBug("grib_get_unique_missing_value: failed to get a unique missing value.");
+    info.extra_set("scanningMode", mode);
 }
 
 

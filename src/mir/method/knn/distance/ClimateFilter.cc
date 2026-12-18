@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/ClimateFilter.h"
@@ -51,8 +43,7 @@ ClimateFilter::ClimateFilter(const param::MIRParametrisation& param) {
 }
 
 
-void ClimateFilter::operator()(size_t ip, const Point3& point,
-                               const std::vector<search::PointSearch::PointValueType>& neighbours,
+void ClimateFilter::operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,
                                std::vector<WeightMatrix::Triplet>& triplets) const {
 
     const size_t nbPoints = neighbours.size();
@@ -65,7 +56,7 @@ void ClimateFilter::operator()(size_t ip, const Point3& point,
     std::vector<double> weights(nbPoints);
     double sum = 0.;
     for (size_t j = 0; j < nbPoints; ++j) {
-        auto r = Point3::distance(point, neighbours[j].point());
+        auto r = PointXYZ::distance(point, neighbours[j].point);
         auto h = r < halfDelta_ - delta_   ? 1.
                  : halfDelta_ + delta_ < r ? 0.
                                            : 0.5 + 0.5 * std::cos(M_PI_2 * (r - halfDelta_ + delta_) / delta_);
@@ -79,7 +70,7 @@ void ClimateFilter::operator()(size_t ip, const Point3& point,
 
     // normalise all weights according to the total, and set sparse matrix triplets
     for (size_t j = 0; j < nbPoints; ++j) {
-        size_t jp = neighbours[j].payload();
+        size_t jp = neighbours[j].index;
         triplets.emplace_back(ip, jp, weights[j] / sum);
     }
 }
@@ -94,6 +85,7 @@ bool ClimateFilter::sameAs(const DistanceWeighting& other) const {
 
 void ClimateFilter::json(eckit::JSON& j) const {
     j << type() << "climate-filter";
+    param::DefaultParametrisation::instance().json(j, "distance", 2. * halfDelta_);
     j << "climate-filter-delta" << delta_;
 }
 

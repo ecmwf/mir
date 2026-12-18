@@ -1,19 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/interpolate/Gridded2RotatedLL.h"
 
 #include <ostream>
 #include <vector>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/key/Area.h"
 #include "mir/param/MIRParametrisation.h"
@@ -35,7 +29,7 @@ Gridded2RotatedLL::Gridded2RotatedLL(const param::MIRParametrisation& param) :
     increments_ = util::Increments(value[0], value[1]);
 
     if (key::Area::get(parametrisation().userParametrisation(), bbox_)) {
-        reference_ = {bbox_.south(), bbox_.west()};
+        reference_ = {bbox_.west(), bbox_.south()};
     }
 
     repres::latlon::LatLon::globaliseBoundingBox(bbox_, increments_, reference_);
@@ -54,6 +48,13 @@ Gridded2RotatedLL::Gridded2RotatedLL(const param::MIRParametrisation& param) :
 bool Gridded2RotatedLL::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const Gridded2RotatedLL*>(&other);
     return (o != nullptr) && (increments_ == o->increments_) && (bbox_ == o->bbox_) && Gridded2RotatedGrid::sameAs(*o);
+}
+
+
+void Gridded2RotatedLL::json(eckit::JSON& j) const {
+    Gridded2RotatedGrid::json(j);
+    j << "grid" << spec_value(increments_);
+    j << "area" << spec_value(bbox_);
 }
 
 

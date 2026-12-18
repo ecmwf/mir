@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/param/SimpleParametrisation.h"
@@ -19,6 +11,7 @@
 
 #include "eckit/log/JSON.h"
 #include "eckit/types/FloatCompare.h"
+#include "eckit/utils/SafeCasts.h"
 #include "eckit/utils/Tokenizer.h"
 #include "eckit/value/Value.h"
 
@@ -395,6 +388,19 @@ void TSettings<int>::get(const std::string& /*name*/, long& value) const {
 }
 
 
+// integers as reals (e.g. from YAML or JSON)
+template <>
+void TSettings<long>::get(const std::string& /*name*/, double& value) const {
+    value = static_cast<double>(value_);
+}
+
+
+template <>
+void TSettings<int>::get(const std::string& /*name*/, double& value) const {
+    value = static_cast<double>(value_);
+}
+
+
 template <>
 void TSettings<double>::get(const std::string& /*name*/, double& value) const {
     value = value_;
@@ -467,6 +473,12 @@ void TSettings<std::string>::get(const std::string& name, std::vector<double>& v
 template <>
 void TSettings<std::vector<long>>::get(const std::string& /*name*/, std::vector<long>& value) const {
     value = value_;
+}
+
+
+template <>
+void TSettings<std::vector<long>>::get(const std::string& /*name*/, std::vector<double>& value) const {
+    value.assign(value_.begin(), value_.end());
 }
 
 
@@ -721,15 +733,21 @@ SimpleParametrisation& SimpleParametrisation::set(const std::string& name, long 
 
 
 SimpleParametrisation& SimpleParametrisation::set(const std::string& name, long long value) {
-    _set(name, long(value));
+    // NOTE: eckit SafeCasts only converts between signednesses, it cannot check this narrowing
+    _set(name, static_cast<long>(value));
     return *this;
 }
 
 
 SimpleParametrisation& SimpleParametrisation::set(const std::string& name, size_t value) {
-    // TODO: Support unsigned properly
-    ASSERT(size_t(long(value)) == value);
-    _set(name, long(value));
+    _set(name, eckit::into_signed(value));
+    return *this;
+}
+
+
+SimpleParametrisation& SimpleParametrisation::set(const std::string& name, const std::vector<bool>& value) {
+    std::vector<long> value_long(value.begin(), value.end());
+    _set(name, value_long);
     return *this;
 }
 
@@ -783,6 +801,7 @@ SimpleParametrisation& SimpleParametrisation::set(const std::string& name, const
 
 
 SimpleParametrisation& SimpleParametrisation::set(const std::string& name, const std::vector<long long>& value) {
+    // NOTE: eckit SafeCasts only converts between signednesses, it cannot check this narrowing
     std::vector<long> value_long(value.begin(), value.end());
     _set(name, value_long);
     return *this;

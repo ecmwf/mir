@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/data/CartesianVector2DField.h"
@@ -15,12 +7,15 @@
 #include <cmath>
 #include <memory>
 #include <ostream>
+#include <variant>
 
-#include "mir/repres/Iterator.h"
+#include "eckit/geo/Grid.h"
+
 #include "mir/repres/Representation.h"
 #include "mir/util/Angles.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Rotation.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::data {
@@ -61,22 +56,28 @@ void CartesianVector2DField::rotate(const util::Rotation& rotation, MIRValuesVec
     // https://en.wikipedia.org/wiki/Spherical_law_of_cosines
     // NOTE: uses spherical (not geodetic) coordinates: C = θ = π / 2 - latitude
     ASSERT(rotation.south_pole_rotation_angle() == 0.);  // For now
-    const double C     = util::degree_to_radian(90. - rotation.south_pole_latitude().value());
+    const double C     = util::degree_to_radian(90. - rotation.south_pole_latitude());
     const double cos_C = std::cos(C);
     const double sin_C = std::sin(C);
 
-    for (const std::unique_ptr<repres::Iterator> it(representation_->iterator()); it->next();) {
-        auto& vx = valuesX.at(it->index());
-        auto& vy = valuesY.at(it->index());
+    // the same points, rotated and of the grid frame (unrotated)
+    const auto& rotated   = representation_->canonicalGrid();
+    const auto& unrotated = representation_->canonicalGridUnrotated();
+    ASSERT(rotated.size() == unrotated.size());
+
+    auto it = rotated.cbegin();
+    for (auto jt = unrotated.cbegin(); it; ++it, ++jt) {
+        auto& vx = valuesX.at(it.index());
+        auto& vy = valuesY.at(it.index());
 
         if (vx == missingValue_ || vy == missingValue_) {
             vx = vy = missingValue_;
             continue;
         }
 
-        const LongitudeDouble lonRotated = rotation.south_pole_longitude().value() - (*(*it))[1];
-        const double lon_rotated         = lonRotated.normalise(LongitudeDouble::MINUS_DATE_LINE).value();
-        const double lon_unrotated       = it->pointUnrotated().lon().value();
+        const double lon_rotated = util::normalise_longitude(
+            rotation.south_pole_longitude() - std::get<PointLonLat>(*it).lon(), -LONGITUDE_GLOBE / 2.);
+        const double lon_unrotated = std::get<PointLonLat>(*jt).lon();
 
         const double a = util::degree_to_radian(lon_rotated);
         const double b = util::degree_to_radian(lon_unrotated);

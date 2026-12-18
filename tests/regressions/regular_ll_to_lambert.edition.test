@@ -1,0 +1,29 @@
+# MIR-474
+# input
+regular_ll.2-2.grib1
+# post-process
+--edition=1 --grid={projection:{type:lcc,figure:iau1965,lat_0:45.8,lat_1:45.8,lon_0:2,reverse:true},x:[-924611.06357397,1572888.93642603,2500],y:[-883721.22342102,-3256221.22342102,-2500]}
+# action-plan
+[{"type":"interpolate.grid2gridspec","interpolation":"linear","finite-element-projection-fail":"missing-value","finite-element-validate-mesh":false,"lsm-weight-adjustment":0.2,"non-linear":["missing-if-heaviest-missing"],"pole-displacement-in-degree":0,"prune-epsilon":1e-10,"solver":{"type":"multiply"},"grid":{"projection":{"figure":"iau1965","lat_0":45.8,"lat_1":45.8,"lon_0":2,"reverse":true,"type":"lcc"},"x":[-924611.06357397,1572888.93642603,2500],"y":[-883721.22342102,-3256221.22342102,-2500]}},{"type":"save"}]
+# grid-plan
+[{"grid":[2,2]},{"projection":{"figure":"iau1965","lat_0":45.8,"lat_1":45.8,"lon_0":2,"reverse":true,"type":"lcc"},"x":[-924611.06357397,1572888.93642603,2500],"y":[-883721.22342102,-3256221.22342102,-2500]},{"projection":{"figure":"iau1965","lat_0":45.8,"lat_1":45.8,"lon_0":2,"reverse":true,"type":"lcc"},"x":[-924611.06357397,1572888.93642603,2500],"y":[-883721.22342102,-3256221.22342102,-2500]}]
+# grib_get
+gridType=lambert
+LaDInDegrees=45.8
+LoVInDegrees=2
+Ni=1000
+Nj=950
+longitudeOfFirstGridPointInDegrees=-8.354
+edition=1
+earthIsOblate=1
+numberOfDataPoints=950000
+Nx=1000
+Ny=950
+latitudeOfFirstGridPointInDegrees=37.333
+DxInMetres=2500
+DyInMetres=2500
+iScansNegatively=0
+jScansPositively=0
+uvRelativeToGrid=0
+Latin1InDegrees=45.8
+Latin2InDegrees=45.8

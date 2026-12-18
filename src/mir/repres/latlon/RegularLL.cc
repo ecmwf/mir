@@ -1,25 +1,17 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/latlon/RegularLL.h"
 
 #include <ostream>
 
+#include "eckit/geo/range/Regular.h"
 #include "eckit/log/JSON.h"
 #include "eckit/spec/Custom.h"
+#include "eckit/types/FloatCompare.h"
 
 #include "mir/api/mir_config.h"
-#include "mir/iterator/detail/RegularIterator.h"
-#include "mir/repres/Iterator.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
@@ -31,32 +23,10 @@ namespace mir::repres::latlon {
 
 RegularLL::RegularLL(const param::MIRParametrisation& parametrisation) : LatLon(parametrisation) {}
 
-RegularLL::RegularLL(const util::Increments& increments, const util::BoundingBox& bbox, const PointLatLon& reference) :
+RegularLL::RegularLL(const util::Increments& increments, const util::BoundingBox& bbox, const PointLonLat& reference) :
     LatLon(increments, bbox, reference) {}
 
 RegularLL::~RegularLL() = default;
-
-Iterator* RegularLL::iterator() const {
-
-    class RegularLLIterator : protected LatLonIterator, public Iterator {
-        void print(std::ostream& out) const override {
-            out << "RegularLLIterator[";
-            Iterator::print(out);
-            out << ",";
-            LatLonIterator::print(out);
-            out << "]";
-        }
-        bool next(Latitude& lat, Longitude& lon) override { return LatLonIterator::next(lat, lon); }
-
-        size_t index() const override { return count_; }
-
-    public:
-        RegularLLIterator(size_t ni, size_t nj, Latitude north, Longitude west, const util::Increments& increments) :
-            LatLonIterator(ni, nj, north, west, increments) {}
-    };
-
-    return new RegularLLIterator(ni_, nj_, bbox_.north(), bbox_.west(), increments_);
-}
 
 void RegularLL::print(std::ostream& out) const {
     out << "RegularLL[";
@@ -78,10 +48,9 @@ atlas::Grid RegularLL::atlasGrid() const {
     const auto dom = domain();
 
     atlas::StructuredGrid::XSpace xspace(
-        atlas::grid::LinearSpacing(dom.west().value(), dom.east().value(), long(ni_), !dom.isPeriodicWestEast()));
+        atlas::grid::LinearSpacing(dom.west(), dom.east(), long(ni_), !dom.isPeriodicWestEast()));
 
-    atlas::StructuredGrid::YSpace yspace(
-        atlas::grid::LinearSpacing(bbox_.north().value(), bbox_.south().value(), long(nj_)));
+    atlas::StructuredGrid::YSpace yspace(atlas::grid::LinearSpacing(bbox_.north(), bbox_.south(), long(nj_)));
 
     return atlas::StructuredGrid(xspace, yspace, {}, dom);
 }
@@ -112,32 +81,30 @@ const RegularLL* RegularLL::croppedRepresentation(const util::BoundingBox& bbox)
 }
 
 util::BoundingBox RegularLL::extendBoundingBox(const util::BoundingBox& bbox) const {
-    using iterator::detail::RegularIterator;
+    using eckit::geo::range::Regular;
 
-    auto sn = increments_.south_north().latitude().fraction();
-    auto we = increments_.west_east().longitude().fraction();
+    const auto sn = increments_.south_north();
+    const auto we = increments_.west_east();
     ASSERT(sn > 0);
     ASSERT(we > 0);
 
-    auto shift_sn = (reference_.lat().fraction() / sn).decimalPart() * sn;
-    auto shift_we = (reference_.lon().fraction() / we).decimalPart() * we;
-
     // adjust West/East to include bbox's West/East ('outwards')
-    Longitude w = bbox.west();
+    auto w = bbox.west();
     if (increments_.isPeriodic()) {
-        w = shift_we + RegularIterator::adjust(bbox.west().fraction() - shift_we, we, false);
+        w = Regular::adjust(bbox.west(), we, reference_.lon(), false, PointLonLat::EPS);
     }
-    Longitude e = shift_we + RegularIterator::adjust(bbox.east().fraction() - shift_we, we, true);
+    const auto e = Regular::adjust(bbox.east(), we, reference_.lon(), true, PointLonLat::EPS);
 
 
-    // adjust South/North to include bbox's South/North ('outwards')
-    auto s = shift_sn + RegularIterator::adjust(bbox.south().fraction() - shift_sn, sn, false);
-    if (s < Latitude::SOUTH_POLE.fraction()) {
-        s = shift_sn + RegularIterator::adjust(Latitude::SOUTH_POLE.fraction() - shift_sn, sn, true);
+    // adjust South/North to include bbox's South/North ('outwards'), to the latitudes by the reference (South/West)
+    // point, not beyond the poles: without a latitude between bbox's South/North and the pole, keep bbox's
+    auto s = Regular::adjust(bbox.south(), sn, reference_.lat(), false, PointLonLat::EPS);
+    if (eckit::types::is_strictly_greater(SOUTH_POLE, s, PointLonLat::EPS)) {
+        s = bbox.south();
     }
-    auto n = shift_sn + RegularIterator::adjust(bbox.north().fraction() - shift_sn, sn, true);
-    if (n > Latitude::NORTH_POLE.fraction()) {
-        n = shift_sn + RegularIterator::adjust(Latitude::NORTH_POLE.fraction() - shift_sn, sn, false);
+    auto n = Regular::adjust(bbox.north(), sn, reference_.lat(), true, PointLonLat::EPS);
+    if (eckit::types::is_strictly_greater(n, NORTH_POLE, PointLonLat::EPS)) {
+        n = bbox.north();
     }
 
     // set bounding box
@@ -156,44 +123,41 @@ std::vector<util::GridBox> RegularLL::gridBoxes() const {
 
     const auto periodic = isPeriodicWestEast();
 
-    auto lat0 = bbox_.north();
-    auto lon0 = bbox_.west();
-    auto sn   = increments_.south_north().latitude();
-    auto we   = increments_.west_east().longitude().fraction();
-
-    eckit::Fraction half(1, 2);
+    const auto lat0 = bbox_.north();
+    const auto lon0 = bbox_.west();
+    const auto sn   = increments_.south_north();
+    const auto we   = increments_.west_east();
 
 
     // latitude edges
     std::vector<double> latEdges(nj_ + 1);
 
-    latEdges[0] = (lat0 + sn / 2).value();
+    latEdges[0] = lat0 + sn / 2.;
     for (size_t j = 0; j < nj_; ++j) {
-        latEdges[j + 1] = (lat0 - (j + half) * sn.fraction()).value();
+        latEdges[j + 1] = lat0 - (static_cast<double>(j) + 0.5) * sn;
     }
 
-    latEdges.front() = std::min(north.value(), std::max(south.value(), latEdges.front()));
+    latEdges.front() = std::min(north, std::max(south, latEdges.front()));
     if (dom.includesPoleNorth()) {
-        latEdges.front() = Latitude::NORTH_POLE.value();
+        latEdges.front() = NORTH_POLE;
     }
 
-    latEdges.back() = std::min(north.value(), std::max(south.value(), latEdges.back()));
-    latEdges.back() = std::min(north.value(), std::max(south.value(), latEdges.back()));
+    latEdges.back() = std::min(north, std::max(south, latEdges.back()));
     if (dom.includesPoleSouth()) {
-        latEdges.back() = Latitude::SOUTH_POLE.value();
+        latEdges.back() = SOUTH_POLE;
     }
 
 
     // longitude edges
     std::vector<double> lonEdges(ni_ + 1);
-    lonEdges[0] = (lon0 - we / 2).value();
+    lonEdges[0] = lon0 - we / 2.;
     for (size_t i = 0; i < ni_; ++i) {
-        lonEdges[i + 1] = (lon0 + (i + half) * we).value();
+        lonEdges[i + 1] = lon0 + (static_cast<double>(i) + 0.5) * we;
     }
 
     if (!periodic) {
-        lonEdges.front() = std::max(west.value(), lonEdges.front());
-        lonEdges.back()  = std::min(east.value(), lonEdges.back());
+        lonEdges.front() = std::max(west, lonEdges.front());
+        lonEdges.back()  = std::min(east, lonEdges.back());
     }
 
 
@@ -202,15 +166,9 @@ std::vector<util::GridBox> RegularLL::gridBoxes() const {
     r.reserve(ni_ * nj_);
 
     for (size_t j = 0; j < nj_; ++j) {
-        Longitude lon1 = lon0;
-
         for (size_t i = 0; i < ni_; ++i) {
-            auto l = lon1;
-            lon1   = l + we * (i + half);
             r.emplace_back(latEdges[j], lonEdges[i], latEdges[j + 1], lonEdges[i + 1]);
         }
-
-        ASSERT(periodic ? lon0 == lon1.normalise(lon0) : lon0 <= lon1.normalise(lon0));
     }
 
     ASSERT(r.size() == numberOfPoints());

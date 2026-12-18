@@ -1,11 +1,5 @@
-# (C) Copyright 1996- ECMWF.
-#
-# This software is licensed under the terms of the Apache Licence Version 2.0
-# which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
-#
-# In applying this licence, ECMWF does not waive the privileges and immunities
-# granted to it by virtue of its status as an intergovernmental organisation nor
-# does it submit to any jurisdiction.
+# SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+# SPDX-License-Identifier: Apache-2.0
 
 
 cmake_minimum_required(VERSION 3.14 FATAL_ERROR)
@@ -21,8 +15,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 ecbuild_add_option(FEATURE BUILD_TOOLS        DEFAULT ON  DESCRIPTION "build the command line tools (install)")
 ecbuild_add_option(FEATURE MIR_DOWNLOAD_MASKS DEFAULT ON  DESCRIPTION "download LSM files")
-ecbuild_add_option(FEATURE NETCDF             DEFAULT ON  DESCRIPTION "support for netCDF" REQUIRED_PACKAGES "NetCDF COMPONENTS C CXX")
-ecbuild_add_option(FEATURE PNG                DEFAULT OFF DESCRIPTION "support for PNG encoding" REQUIRED_PACKAGES PNG)
 ecbuild_add_option(FEATURE OMP                DEFAULT OFF DESCRIPTION "support for OpenMP shared memory parallelism" REQUIRED_PACKAGES "OpenMP COMPONENTS CXX")
 ecbuild_add_option(FEATURE PYTHON             DEFAULT OFF DESCRIPTION "Build Python bindings (Cython)" REQUIRED_PACKAGES "Python3 COMPONENTS Interpreter Development.Module NumPy")
 
@@ -30,20 +22,21 @@ if(NOT TARGET OpenMP::OpenMP_CXX)
     set(mir_HAVE_OMP 0)
 endif()
 
-ecbuild_find_package(NAME eckit   VERSION 2.1 REQUIRED)
-ecbuild_find_package(NAME eccodes VERSION 2.47 REQUIRED)
+ecbuild_find_package(NAME eckit   VERSION 2.6  REQUIRED)
+ecbuild_find_package(NAME eccodes VERSION 2.51 REQUIRED)
 ecbuild_find_package(NAME atlas   VERSION 0.46 REQUIRED)
-
-ecbuild_add_option(FEATURE METKIT DEFAULT ON REQUIRED_PACKAGES "metkit VERSION 1.18.3")
 
 if(NOT TARGET eckit_geo)
     MESSAGE(FATAL_ERROR "mir: eckit feature ECKIT_GEO is required")
 endif()
 
-#TODO ensure eccodes has required features
-#if(NOT eccodes_HAVE_AEC)
-#    MESSAGE(FATAL_ERROR "mir: eccodes feature AEC is required")
-#endif()
+if(NOT eccodes_HAVE_ECKIT_GEO)
+    MESSAGE(FATAL_ERROR "mir: eccodes feature ECKIT_GEO is required")
+endif()
+
+if(NOT eccodes_HAVE_AEC)
+    MESSAGE(FATAL_ERROR "mir: eccodes feature AEC is required")
+endif()
 
 #TODO ensure atlas has required features
 #if(NOT atlas_HAVE_TESSELATION)
@@ -51,7 +44,7 @@ endif()
 #endif()
 
 # shortcut upstream features into mir features (avoid additional optional behaviour)
-set(mir_HAVE_ECKIT_CODEC eckit_HAVE_ECKIT_CODEC)
+set(mir_HAVE_ECKIT_CODEC ${eckit_HAVE_ECKIT_CODEC})
 
 set(MIR_LIBRARIES mir)
 
@@ -76,7 +69,7 @@ if(HAVE_TESTS)
 endif()
 
 
-ecbuild_add_resources(TARGET ${PROJECT_NAME}_top_files SOURCES AUTHORS README.md NOTICE LICENSE INSTALL COPYING)
+ecbuild_add_resources(TARGET ${PROJECT_NAME}_top_files SOURCES AUTHORS README.md NOTICE LICENSE INSTALL REUSE.toml LICENSES/Apache-2.0.txt)
 ecbuild_install_project(NAME ${PROJECT_NAME})
 
 ecbuild_print_summary()

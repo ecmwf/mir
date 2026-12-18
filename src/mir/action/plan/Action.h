@@ -1,20 +1,18 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <iosfwd>
+#include <memory>
 #include <string>
+#include <vector>
 
+
+namespace eckit {
+class JSON;
+}
 
 namespace mir {
 namespace context {
@@ -25,7 +23,9 @@ class MIRParametrisation;
 }
 namespace util {
 class BoundingBox;
-}
+class Increments;
+class Rotation;
+}  // namespace util
 namespace repres {
 class Representation;
 }
@@ -79,6 +79,13 @@ public:
 
     virtual util::BoundingBox outputBoundingBox() const;
 
+    /// Spec type, as registered (see ActionFactory)
+    virtual std::string type() const;
+
+    /// Spec (see ActionFactory::make_from_string), as a known action name if built from it alone
+    void json(eckit::JSON&, bool lookupKnownActions) const;
+    std::string json_str(bool lookupKnownActions = true) const;
+
     // -- Overridden methods
     // None
 
@@ -97,13 +104,20 @@ protected:
     virtual void print(std::ostream&) const = 0;
     const param::MIRParametrisation& parametrisation() const { return parametrisation_; }
 
+    /// Spec options, following its type (none by default)
+    virtual void json(eckit::JSON&) const;
+
+    // -- Class methods
+
+    /// Spec values: area [north, west, south, east], grid [west-east, south-north], rotation [south pole lat, lon]
+    static std::vector<double> spec_value(const util::BoundingBox&);
+    static std::vector<double> spec_value(const util::Increments&);
+    static std::vector<double> spec_value(const util::Rotation&);
+
     // -- Overridden methods
     // None
 
     // -- Class members
-    // None
-
-    // -- Class methods
     // None
 
 private:
@@ -111,10 +125,18 @@ private:
 
     const param::MIRParametrisation& parametrisation_;
 
+    /// Type, if built by ActionFactory
+    std::string type_;
+
+    /// Parametrisation, if built from a spec (see ActionFactory::make_from_string)
+    std::unique_ptr<const param::MIRParametrisation> spec_;
+
     // -- Methods
 
     // call perform() for the public interface
     virtual void execute(context::Context&) const = 0;
+
+    bool getKnownName(std::string&) const;
 
     // -- Overridden methods
     // None
@@ -131,6 +153,12 @@ private:
         p.print(s);
         return s;
     }
+
+    /// The same action, as sameAs (all actions, a spec being optional), never for data-dependent actions
+    friend bool operator==(const Action& a, const Action& b) { return a.sameAs(b) && b.sameAs(a); }
+    friend bool operator!=(const Action& a, const Action& b) { return !(a == b); }
+
+    friend class ActionFactory;
 };
 
 
@@ -152,6 +180,9 @@ public:
 
     static Action* build(const std::string&, const param::MIRParametrisation&, bool exact = true);
     static void list(std::ostream&);
+
+    /// Action from a spec: a name, or {type: name, a_b: value, ...} (as Action::json_str), owning its parametrisation
+    [[nodiscard]] static Action* make_from_string(const std::string&);
 };
 
 

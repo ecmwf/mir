@@ -1,18 +1,17 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/transform/ShToGridSpec.h"
 
+#include <memory>
 #include <ostream>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/geo/Projection.h"
+#include "eckit/geo/grid/reduced/ReducedGaussian.h"
+#include "eckit/geo/grid/regular/RegularGaussian.h"
+#include "eckit/log/JSON.h"
 
 #include "mir/action/transform/InvtransScalar.h"
 #include "mir/action/transform/InvtransVodTouv.h"
@@ -30,8 +29,25 @@ ShToGridSpec<Invtrans>::ShToGridSpec(const param::MIRParametrisation& param) : S
     std::string gridspec;
     ASSERT(key::grid::Grid::get("grid", gridspec, param));
 
+    std::unique_ptr<const eckit::geo::Grid> grid(eckit::geo::GridFactory::make_from_string(gridspec));
+
+    // regional (non-rotated) Gaussian grids: inverse transform to the global grid, cropped
+    if (const auto& bbox = grid->boundingBox(); !bbox.global() && grid->projection().is_default()) {
+        using eckit::geo::grid::reduced::ReducedGaussian;
+        using eckit::geo::grid::regular::RegularGaussian;
+
+        if (const auto* gg = dynamic_cast<const ReducedGaussian*>(grid.get()); gg != nullptr) {
+            crop({bbox.north(), bbox.west(), bbox.south(), bbox.east()});
+            grid = std::make_unique<ReducedGaussian>(gg->pl());
+        }
+        else if (const auto* gg = dynamic_cast<const RegularGaussian*>(grid.get()); gg != nullptr) {
+            crop({bbox.north(), bbox.west(), bbox.south(), bbox.east()});
+            grid = std::make_unique<RegularGaussian>(gg->N());
+        }
+    }
+
     // assign compatible parametrisation
-    param_ = std::make_unique<param::GridSpecParametrisation>(eckit::geo::GridFactory::make_from_string(gridspec));
+    param_ = std::make_unique<param::GridSpecParametrisation>(grid.release());
     ASSERT(param_);
 }
 
@@ -40,6 +56,15 @@ template <class Invtrans>
 bool ShToGridSpec<Invtrans>::sameAs(const Action& other) const {
     const auto* o = dynamic_cast<const ShToGridSpec*>(&other);
     return (o != nullptr) && (param_->spec() == o->param_->spec()) && ShToGridded::sameAs(other);
+}
+
+
+template <class Invtrans>
+void ShToGridSpec<Invtrans>::json(eckit::JSON& j) const {
+    ShToGridded::json(j);
+    Invtrans::json(j);
+    j << "grid";
+    param_->spec().json(j);
 }
 
 

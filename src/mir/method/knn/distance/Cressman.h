@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -21,10 +13,15 @@ namespace mir::method::knn::distance {
 /**
  * Cressman, George P., An operational objective analysis system. Mon. Wea. Rev., 87, 367-374 (01 Oct 1959),
  * @ref http://dx.doi.org/10.1175/1520-0493(1959)087<0367:AOOAS>2.0.CO;2
+ *
+ * Neighbours at distance d within the radius of influence r ("distance") weigh ((r^2 - d^2) / (r^2 + d^2))^p, with p
+ * >= 1 ("cressman-model-extension-power", default 1), others 0; weights are normalised. An output point without
+ * neighbours within the radius takes its nearest neighbour's value (weight 1), so every output point is interpolated:
+ * before, it was left missing (no weights), as in the original analysis, where such points keep their first guess.
  */
 struct Cressman final : DistanceWeighting {
     explicit Cressman(const param::MIRParametrisation&);
-    void operator()(size_t ip, const Point3& point, const std::vector<search::PointSearch::PointValueType>& neighbours,
+    void operator()(size_t ip, const PointXYZ& point, const eckit::geo::Search::Neighbours& neighbours,
                     std::vector<WeightMatrix::Triplet>& triplets) const override;
 
 private:

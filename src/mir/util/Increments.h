@@ -1,21 +1,14 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
 
 #include <iosfwd>
 
-#include "mir/util/LatitudeIncrement.h"
-#include "mir/util/LongitudeIncrement.h"
+#include "eckit/geo/grid/regular/RegularLL.h"
+
+#include "mir/util/Types.h"
 
 
 namespace eckit {
@@ -53,7 +46,6 @@ public:
     Increments(const param::MIRParametrisation&);
     Increments(const Increments&);
     explicit Increments(double westEastIncrement, double southNorthIncrement);
-    explicit Increments(const LongitudeIncrement&, const LatitudeIncrement&);
 
     // -- Destructor
 
@@ -78,13 +70,14 @@ public:
     bool isLatitudeShifted(const BoundingBox&) const;
     bool isLongitudeShifted(const BoundingBox&) const;
 
-    bool isShifted(const PointLatLon&) const;
-    bool isLatitudeShifted(const PointLatLon&) const;
-    bool isLongitudeShifted(const PointLatLon&) const;
+    bool isShifted(const PointLonLat&) const;
+    bool isLatitudeShifted(const PointLonLat&) const;
+    bool isLongitudeShifted(const PointLonLat&) const;
 
-    const LongitudeIncrement& west_east() const { return west_east_; }
 
-    const LatitudeIncrement& south_north() const { return south_north_; }
+    double west_east() const { return inc_.dlon(); }
+
+    double south_north() const { return inc_.dlat(); }
 
     void fillGrib(grib_info&) const;
 
@@ -123,8 +116,7 @@ protected:
 private:
     // -- Members
 
-    LongitudeIncrement west_east_;
-    LatitudeIncrement south_north_;
+    eckit::geo::grid::regular::RegularLL::Increments inc_;
 
     // -- Methods
     // None

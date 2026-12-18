@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/fe/FiniteElement.h"
@@ -20,21 +12,25 @@
 #include <ostream>
 #include <sstream>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/log/JSON.h"
 #include "eckit/utils/MD5.h"
 
+#include "atlas/util/CoordinateEnums.h"
+
 #include "mir/caching/InMemoryMeshCache.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
-#include "mir/util/Point2ToPoint3.h"
+#include "mir/util/LonLatToXYZ.h"
 #include "mir/util/Reorder.h"
 #include "mir/util/Trace.h"
+#include "mir/util/Types.h"
 
 
 namespace mir::method::fe {
@@ -74,7 +70,7 @@ constexpr size_t nbMaxFailures = 10;
 
 
 using element_tree_t      = atlas::interpolation::method::ElemIndex3;
-using failed_projection_t = std::pair<size_t, PointLatLon>;
+using failed_projection_t = std::pair<size_t, PointLonLat>;
 
 
 struct element_t : std::vector<size_t> {
@@ -129,12 +125,15 @@ struct element_t : std::vector<size_t> {
 };
 
 
+/// Mesh node (of the field "xyz"), as atlas elements take it
+atlas::PointXYZ node(const atlas::array::ArrayView<double, 2>& xyz, size_t i) {
+    return {xyz(i, atlas::XX), xyz(i, atlas::YY), xyz(i, atlas::ZZ)};
+}
+
+
 struct triag_t : element_t, atlas::interpolation::element::Triag3D {
-    triag_t(const atlas::array::ArrayView<double, 2>& coords, size_t i1, size_t i2, size_t i3) :
-        element_t{i1, i2, i3},
-        Triag3D(atlas::PointXYZ{coords(i1, XYZCOORDS::XX), coords(i1, XYZCOORDS::YY), coords(i1, XYZCOORDS::ZZ)},
-                atlas::PointXYZ{coords(i2, XYZCOORDS::XX), coords(i2, XYZCOORDS::YY), coords(i2, XYZCOORDS::ZZ)},
-                atlas::PointXYZ{coords(i3, XYZCOORDS::XX), coords(i3, XYZCOORDS::YY), coords(i3, XYZCOORDS::ZZ)}) {}
+    triag_t(const atlas::array::ArrayView<double, 2>& xyz, size_t i1, size_t i2, size_t i3) :
+        element_t{i1, i2, i3}, Triag3D(node(xyz, i1), node(xyz, i2), node(xyz, i3)) {}
 
     bool intersects(const atlas::interpolation::method::Ray& r, double eps) override {
         auto is = Triag3D::intersects(r, eps * std::sqrt(area()));
@@ -148,12 +147,8 @@ struct triag_t : element_t, atlas::interpolation::element::Triag3D {
 
 
 struct quad_t : element_t, atlas::interpolation::element::Quad3D {
-    quad_t(const atlas::array::ArrayView<double, 2>& coords, size_t i1, size_t i2, size_t i3, size_t i4) :
-        element_t{i1, i2, i3, i4},
-        Quad3D(atlas::PointXYZ{coords(i1, XYZCOORDS::XX), coords(i1, XYZCOORDS::YY), coords(i1, XYZCOORDS::ZZ)},
-               atlas::PointXYZ{coords(i2, XYZCOORDS::XX), coords(i2, XYZCOORDS::YY), coords(i2, XYZCOORDS::ZZ)},
-               atlas::PointXYZ{coords(i3, XYZCOORDS::XX), coords(i3, XYZCOORDS::YY), coords(i3, XYZCOORDS::ZZ)},
-               atlas::PointXYZ{coords(i4, XYZCOORDS::XX), coords(i4, XYZCOORDS::YY), coords(i4, XYZCOORDS::ZZ)}) {}
+    quad_t(const atlas::array::ArrayView<double, 2>& xyz, size_t i1, size_t i2, size_t i3, size_t i4) :
+        element_t{i1, i2, i3, i4}, Quad3D(node(xyz, i1), node(xyz, i2), node(xyz, i3), node(xyz, i4)) {}
 
     bool intersects(const atlas::interpolation::method::Ray& r, double eps) override {
         auto is = Quad3D::intersects(r, eps * std::sqrt(area()));
@@ -205,7 +200,7 @@ atlas::Mesh FiniteElement::atlasMesh(util::MIRStatistics& statistics, const repr
         params.meshCellLongestDiagonal_ = true;
     }
 
-    auto msh = caching::InMemoryMeshCache::atlasMesh(statistics, repres.atlasGrid(), params);
+    auto msh = caching::InMemoryMeshCache::atlasMesh(statistics, repres, params);
     if (!params.meshCellLongestDiagonal_) {
         ASSERT(d > 0.);
         msh.metadata().set("cell_longest_diagonal", d);
@@ -254,7 +249,7 @@ void FiniteElement::print(std::ostream& out) const {
     out << "FiniteElement[type=" << type() << ",";
     MethodWeighted::print(out);
     out << ",validateMesh=" << validateMesh_ << ",projectionFail="
-        << (projectionFail_ == ProjectionFail::failure           ? "fail"
+        << (projectionFail_ == ProjectionFail::failure           ? "failure"
             : projectionFail_ == ProjectionFail::increaseEpsilon ? "increase-epsilon"
             : projectionFail_ == ProjectionFail::missingValue    ? "missing-value"
                                                                  : NOTIMP)
@@ -278,7 +273,7 @@ void FiniteElement::json(eckit::JSON& j) const {
     MethodWeighted::json(j);
     j << "finite-element-validate-mesh" << validateMesh_;
     j << "finite-element-projection-fail"
-      << (projectionFail_ == ProjectionFail::failure           ? "fail"
+      << (projectionFail_ == ProjectionFail::failure           ? "failure"
           : projectionFail_ == ProjectionFail::increaseEpsilon ? "increase-epsilon"
           : projectionFail_ == ProjectionFail::missingValue    ? "missing-value"
                                                                : NOTIMP);
@@ -320,7 +315,7 @@ void FiniteElement::assemble(util::MIRStatistics& statistics, WeightMatrix& W, c
 
 
     // grid/mesh properties
-    const auto inDomain      = in.domain();
+    const auto inDomain      = in.geographicDomain();
     const auto& connectivity = inMesh.cells().node_connectivity();
     const auto& inNodes      = inMesh.nodes();
     const auto inCoords      = atlas::array::make_view<double, 2>(inNodes.field("xyz"));
@@ -330,7 +325,8 @@ void FiniteElement::assemble(util::MIRStatistics& statistics, WeightMatrix& W, c
     const auto nbRealPts =
         inNodes.metadata().has("NbRealPts") ? inNodes.metadata().get<size_t>("NbRealPts") : nbInputPoints;
 
-    util::Point2ToPoint3 point3(out, poleDisplacement());
+    // output points on the figure of the input mesh nodes
+    const util::LonLatToXYZ point3(in.canonicalGrid().figure(), poleDisplacement(out));
 
     // some statistics
     size_t nbMaxElementsSearched   = 0;
@@ -348,16 +344,17 @@ void FiniteElement::assemble(util::MIRStatistics& statistics, WeightMatrix& W, c
         trace::ProgressTimer progress("Projecting", nbOutputPoints, {"point"});
 
         // iterate over output points
-        for (const std::unique_ptr<repres::Iterator> it(out.iterator()); it->next(); ++progress) {
-            if (inDomain.contains(it->pointRotated())) {
+        const auto& points = out.canonicalGrid();
+        for (auto it = points.cbegin(); it; ++it, ++progress) {
+            if (const auto q = std::get<PointLonLat>(*it); inDomain.contains(q)) {
                 size_t nbProjectionAttempts = 0;
 
-                auto ip = it->index();
+                auto ip = it.index();
                 ASSERT(ip < nbOutputPoints);
 
                 // 3D projection, trying elements closest to p
-                const auto p = point3(*(*it));
-                auto closest = eTree->findInSphere(p, R);
+                const auto p = point3(q);
+                auto closest = eTree->findInSphere(element_tree_t::Point{p.X(), p.Y(), p.Z()}, R);
 
                 atlas::interpolation::method::Ray ray(p.data());
 
@@ -410,7 +407,7 @@ void FiniteElement::assemble(util::MIRStatistics& statistics, WeightMatrix& W, c
                     ++nbProjections;
                 }
                 else if (projectionFail_ != ProjectionFail::missingValue) {
-                    failures.emplace_front(ip, it->pointUnrotated());
+                    failures.emplace_front(ip, q);
                     ++nbFailures;
                 }
             }

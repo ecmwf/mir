@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -65,15 +57,15 @@ private:
 
     void fillGrib(grib_info&) const override;
     void fillMeshGen(util::MeshGeneratorParameters&) const override;
-    void fillSpec(CustomSpec&) const override;
+    const eckit::geo::Grid& grid() const override;
 
+    std::string factory() const override;
     void json(eckit::JSON&) const override;
     void print(std::ostream&) const override;
 
     void validate(const MIRValuesVector&) const override;
     size_t numberOfPoints() const override;
 
-    Iterator* iterator() const override;
 
     bool includesNorthPole() const override { return true; }
     bool includesSouthPole() const override { return true; }

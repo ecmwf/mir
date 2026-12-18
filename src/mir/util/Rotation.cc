@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/util/Rotation.h"
@@ -24,6 +16,7 @@
 #include "mir/param/MIRParametrisation.h"
 #include "mir/util/Atlas.h"
 #include "mir/util/BoundingBox.h"
+#include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Grib.h"
 
@@ -44,9 +37,8 @@ double get_double(const param::MIRParametrisation& param, const std::string& key
 }  // namespace
 
 
-Rotation::Rotation(const Latitude& south_pole_latitude, const Longitude& south_pole_longitude,
-                   double south_pole_rotation_angle) :
-    rotation_({south_pole_longitude.value(), south_pole_latitude.value()}, south_pole_rotation_angle) {}
+Rotation::Rotation(double south_pole_latitude, double south_pole_longitude, double south_pole_rotation_angle) :
+    rotation_({south_pole_longitude, south_pole_latitude}, south_pole_rotation_angle) {}
 
 
 Rotation::Rotation(const param::MIRParametrisation& parametrisation) :
@@ -59,10 +51,14 @@ void Rotation::print(std::ostream& out) const {
 }
 
 
-void Rotation::fillGrib(grib_info& info) const {
+void Rotation::fillGrib(grib_info& info, long rotatedGridType) const {
     // Warning: scanning mode not considered
 
-    info.grid.grid_type = CODES_UTIL_GRID_SPEC_ROTATED_LL;
+    if (!rotation_.rotated()) {
+        return;
+    }
+
+    info.grid.grid_type = rotatedGridType;
 
     info.grid.latitudeOfSouthernPoleInDegrees  = rotation_.south_pole().lat();
     info.grid.longitudeOfSouthernPoleInDegrees = rotation_.south_pole().lon();
@@ -76,11 +72,9 @@ void Rotation::fillJob(api::MIRJob& job) const {
 
 
 void Rotation::fillSpec(eckit::spec::Custom& spec) const {
-    spec.set("projection",
-             new eckit::spec::Custom{
-                 {"projection", "rotation"},
-                 {"rotation", std::vector<double>{rotation_.south_pole().lat(), rotation_.south_pole().lon()}},
-             });
+    if (rotation_.rotated()) {
+        rotation_.fill_grid_spec(spec);
+    }
 }
 
 
@@ -90,13 +84,22 @@ bool Rotation::operator==(const Rotation& other) const {
 
 
 BoundingBox Rotation::boundingBox(const BoundingBox& bbox) const {
-    eckit::geo::projection::Rotation projection({south_pole_longitude().value(), south_pole_latitude().value()});
-
-    auto after = eckit::geo::area::BoundingBox::make_from_projection(
-        {bbox.west().value(), bbox.south().value()}, {bbox.east().value(), bbox.north().value()}, projection);
+    using eckit::geo::PointLonLat;
+    auto after = eckit::geo::area::BoundingBox::make_from_projection(PointLonLat{bbox.west(), bbox.south()},
+                                                                     PointLonLat{bbox.east(), bbox.north()}, rotation_);
     ASSERT(after);
 
     return {after->north(), after->west(), after->south(), after->east()};
+}
+
+
+Domain Rotation::domain(const Domain& dom) const {
+    if (dom.isGlobal()) {
+        return dom;
+    }
+
+    auto bbox = boundingBox(dom);
+    return {bbox.north(), bbox.west(), bbox.south(), bbox.east()};
 }
 
 

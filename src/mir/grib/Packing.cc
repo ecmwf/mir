@@ -1,19 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/grib/Packing.h"
 
 #include <memory>
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/grib/Config.h"
 #include "mir/output/GribOutput.h"
@@ -35,10 +29,17 @@ void check(bool ok, const std::string& message) {
 };
 
 
+void set_packing_type(grib_handle* h, const std::string& type) {
+    auto len = type.length();
+    GRIB_CALL(codes_set_string(h, "packingType", type.c_str(), &len));
+}
+
+
 Packing::Packing(const std::string& name, const param::MIRParametrisation& param) :
     bitsPerValue_(0),
     precision_(0),
     definePrecision_(false),
+    compatibility_(param),
     gridded_(param.userParametrisation().has("grid") || param.fieldParametrisation().has("gridded")) {
     const auto& user  = param.userParametrisation();
     const auto& field = param.fieldParametrisation();
@@ -49,6 +50,8 @@ Packing::Packing(const std::string& name, const param::MIRParametrisation& param
 
     definePacking_ = !field.get("packing", packing) || packing_ != packing || gridded_ != field.has("gridded");
     defineBitsPerValueBeforePacking_ = definePacking_ && packing == "ieee";
+
+    field.get("accuracy", inputBitsPerValue_);
 
     defineBitsPerValue_ = false;
     if (defineBitsPerValueBeforePacking_) {
@@ -64,6 +67,7 @@ Packing::Packing(const std::string& name, const param::MIRParametrisation& param
     param.get("edition", edition_ = field.get("edition", edition) ? 0 : 2);
 
     defineEdition_ = edition_ > 0 && edition_ != edition;
+    user_edition_  = user.has("edition");
 }
 
 
@@ -109,6 +113,34 @@ bool Packing::printParametrisation(std::ostream& out) const {
 }
 
 
+void Packing::fillEdition(grib_info& info) const {
+    // the edition, if requested (even if as the input's) or of the packing (e.g. ccsds, GRIB2 only), so the
+    // representation fills the keys of the edition encoded
+    if ((user_edition_ || defineEdition_) && edition_ != 0) {
+        info.packing.editionNumber = edition_;
+    }
+}
+
+
+void Packing::json(eckit::JSON& j) const {
+    if (definePacking_) {
+        j << "packing" << packing_;
+    }
+
+    if (defineEdition_) {
+        j << "edition" << edition_;
+    }
+
+    if (defineBitsPerValue_) {
+        j << "accuracy" << bitsPerValue_;
+    }
+
+    if (definePrecision_) {
+        j << "precision" << precision_;
+    }
+}
+
+
 bool Packing::empty() const {
     return !definePacking_ && !defineBitsPerValue_ && !defineEdition_ && !definePrecision_;
 }
@@ -121,7 +153,7 @@ void Packing::fill(grib_info& info, long pack) const {
 
     if (definePacking_) {
         info.packing.packing      = CODES_UTIL_PACKING_USE_PROVIDED;
-        info.packing.packing_type = pack;
+        info.packing.packing_type = compatibility_.packing_type(pack);
     }
 
     if (defineBitsPerValue_ && !definePrecision_) {
@@ -139,27 +171,60 @@ void Packing::fill(grib_info& info, long pack) const {
 }
 
 
-void Packing::set(grib_handle* h, const std::string& type) const {
-    // Note: order is important, it is not applicable to all packing's.
-
+void Packing::setEdition(grib_handle* h) const {
     if (defineEdition_) {
         GRIB_CALL(codes_set_long(h, "edition", edition_));
     }
+}
 
+
+void Packing::set(grib_handle* h, const std::string& type, const MIRValuesVector& values, bool missing) const {
+    // Note: order is important, it is not applicable to all packing's.
+
+    // the packing type encoded, as requested or the message's
+    auto encoded = type;
+    if (!definePacking_) {
+        char buffer[64];
+        size_t len = sizeof(buffer);
+        encoded    = codes_get_string(h, "packingType", buffer, &len) == CODES_SUCCESS ? buffer : "";
+    }
+
+    // compressing packings encode the values as simply packed, so they are set before (as ecCodes needs)
+    const auto compressing = encoded == "grid_ccsds" || encoded == "grid_jpeg";
+
+    setEdition(h);
+
+    // setBitsPerValue repacks the values, so the message stays consistent when its packing type changes next
     if (defineBitsPerValueBeforePacking_) {
-        GRIB_CALL(codes_set_long(h, "bitsPerValue", bitsPerValue_));
+        GRIB_CALL(codes_set_long(h, "setBitsPerValue", bitsPerValue_));
     }
 
-    if (definePacking_) {
-        auto len = type.length();
-        GRIB_CALL(codes_set_string(h, "packingType", type.c_str(), &len));
+    if (compressing) {
+        set_packing_type(h, "grid_simple");
     }
+    else if (definePacking_) {
+        set_packing_type(h, compatibility_.packing_type(type));
+    }
+
+    // the bitmap after repacking (above), which would decode one of the previous geometry, and before the accuracy,
+    // which setting the bitmap resets
+    GRIB_CALL(codes_set_long(h, "bitmapPresent", missing ? 1L : 0L));
 
     if (definePrecision_) {
         GRIB_CALL(codes_set_long(h, "precision", precision_));
     }
     else if (defineBitsPerValue_) {
         GRIB_CALL(codes_set_long(h, "bitsPerValue", bitsPerValue_));
+    }
+    else if (inputBitsPerValue_ > 0 && encoded != "grid_ieee" && encoded != "spectral_ieee") {
+        // the accuracy as the input's, kept explicitly (as the legacy path does): setting the geometry can change it
+        GRIB_CALL(codes_set_long(h, "bitsPerValue", inputBitsPerValue_));
+    }
+
+    GRIB_CALL(codes_set_double_array(h, "values", values.data(), values.size()));
+
+    if (compressing) {
+        set_packing_type(h, encoded);
     }
 }
 
@@ -176,7 +241,10 @@ struct ArchivedValue : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_SAME_AS_INPUT);
     }
 
-    void set(const repres::Representation*, grib_handle* handle) const override { Packing::set(handle, ""); }
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "", values, missing);
+    }
 };
 
 
@@ -191,7 +259,10 @@ struct CCSDS : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_CCSDS);
     }
 
-    void set(const repres::Representation*, grib_handle* handle) const override { Packing::set(handle, "grid_ccsds"); }
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "grid_ccsds", values, missing);
+    }
 };
 
 
@@ -202,8 +273,9 @@ struct Complex : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX);
     }
 
-    void set(const repres::Representation*, grib_handle* handle) const override {
-        Packing::set(handle, "spectral_complex");
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, "spectral_complex", values, missing);
     }
 };
 
@@ -236,8 +308,9 @@ struct IEEE : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_IEEE);
     }
 
-    void set(const repres::Representation*, grib_handle* handle) const override {
-        Packing::set(handle, gridded() ? "grid_ieee" : "spectral_ieee");
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, gridded() ? "grid_ieee" : "spectral_ieee", values, missing);
     }
 };
 
@@ -246,6 +319,11 @@ struct Simple : Packing {
     Simple(const std::string& name, const param::MIRParametrisation& param) : Packing(name, param) {
         if (!gridded()) {
             Log::warning() << "packing=simple: only supports gridded data" << std::endl;
+
+            // a compatibility adjusting spectral simple packing applies to input packed so too
+            if (compatibility_.packing_type("spectral_simple") != "spectral_simple") {
+                definePacking_ = true;
+            }
         }
     }
 
@@ -253,8 +331,9 @@ struct Simple : Packing {
         Packing::fill(info, gridded() ? CODES_UTIL_PACKING_TYPE_GRID_SIMPLE : CODES_UTIL_PACKING_TYPE_SPECTRAL_SIMPLE);
     }
 
-    void set(const repres::Representation*, grib_handle* handle) const override {
-        Packing::set(handle, gridded() ? "grid_simple" : "spectral_simple");
+    void set(const repres::Representation*, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        Packing::set(handle, gridded() ? "grid_simple" : "spectral_simple", values, missing);
     }
 };
 
@@ -286,13 +365,23 @@ struct SecondOrder : Packing {
         Packing::fill(info, CODES_UTIL_PACKING_TYPE_GRID_SECOND_ORDER);
     }
 
-    void set(const repres::Representation* repres, grib_handle* handle) const override {
+    void set(const repres::Representation* repres, grib_handle* handle, const MIRValuesVector& values,
+             bool missing) const override {
+        simple_.set(repres, handle, values, missing);
         if (!check(repres)) {
-            simple_.set(repres, handle);
             return;
         }
 
-        Packing::set(handle, "grid_second_order");
+        // from simple packing, unless constant (as codes_grib_util_set_spec), GRIB2 packing the values anew
+        if (long constant = 0; codes_get_long(handle, "isConstant", &constant) == CODES_SUCCESS && constant != 0) {
+            return;
+        }
+
+        set_packing_type(handle, "grid_second_order");
+
+        if (long edition = 0; codes_get_long(handle, "edition", &edition) == CODES_SUCCESS && edition == 2) {
+            GRIB_CALL(codes_set_double_array(handle, "values", values.data(), values.size()));
+        }
     }
 };
 

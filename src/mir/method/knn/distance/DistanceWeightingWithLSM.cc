@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/method/knn/distance/DistanceWeightingWithLSM.h"
@@ -37,8 +29,13 @@ static void init() {
 
 
 DistanceWeightingWithLSM::DistanceWeightingWithLSM(const param::MIRParametrisation& parametrisation) {
-    std::string name = "nearest-lsm-with-lowest-index";
+    std::string name = "nearest-lsm";
     parametrisation.get("distance-weighting-with-lsm", name);
+
+    // the same, as neighbours as near are by index of their search (see NearestLSM)
+    if (name == "nearest-lsm-with-lowest-index") {
+        name = "nearest-lsm";
+    }
 
     if (!DistanceWeightingWithLSMFactory::has(name)) {
         DistanceWeightingWithLSMFactory::list(Log::error()
@@ -50,8 +47,7 @@ DistanceWeightingWithLSM::DistanceWeightingWithLSM(const param::MIRParametrisati
 }
 
 
-void DistanceWeightingWithLSM::operator()(size_t, const Point3&,
-                                          const std::vector<search::PointSearch::PointValueType>&,
+void DistanceWeightingWithLSM::operator()(size_t, const PointXYZ&, const eckit::geo::Search::Neighbours&,
                                           std::vector<WeightMatrix::Triplet>&) const {
     throw exception::SeriousBug("DistanceWeightingWithLSM: not to be used directly");
 }
@@ -78,8 +74,7 @@ bool DistanceWeightingWithLSM::sameAs(const DistanceWeighting& other) const {
 
 
 void DistanceWeightingWithLSM::json(eckit::JSON& j) const {
-    j << type() << "distance-weighting-with-lsm";
-    j << "distance-weighting-with-lsm" << method_;
+    j << type() << method_;
 }
 
 

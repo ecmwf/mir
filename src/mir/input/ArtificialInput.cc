@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/input/ArtificialInput.h"
@@ -17,7 +9,6 @@
 #include <sstream>
 
 #include "mir/data/MIRField.h"
-#include "mir/input/GriddefInput.h"
 #include "mir/param/CombinedParametrisation.h"
 #include "mir/param/SimpleParametrisation.h"
 #include "mir/util/Exceptions.h"
@@ -103,13 +94,13 @@ void ArtificialInput::setAuxiliaryInformation(const util::ValueMap& map) {
         values = field.values(0);
     };
 
-    if (std::string path; parametrisation_.get("griddef", path)) {
-        GriddefInput::load(path, latitudes_, longitudes_);
-    }
-
     if (std::string lats, lons; parametrisation_.get("latitudes", lats) && parametrisation_.get("longitudes", lons)) {
         load(lats, latitudes_);
         load(lons, longitudes_);
+
+        // the paths would otherwise hide the coordinates (of the same keys)
+        parametrisation_.clear("latitudes").clear("longitudes");
+        parametrisation_.set("latitudes-path", lats).set("longitudes-path", lons);
     }
 
     ASSERT(latitudes_.size() == longitudes_.size());

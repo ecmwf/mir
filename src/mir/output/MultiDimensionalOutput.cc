@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/output/MultiDimensionalOutput.h"
@@ -15,6 +7,8 @@
 #include <ostream>
 #include <sstream>
 #include <typeinfo>  // bad_cast exception
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
@@ -138,7 +132,7 @@ bool MultiDimensionalOutput::sameAs(const MIROutput& other) const {
     }
 
     for (auto d1 = dimensions_.begin(), d2 = o->dimensions_.begin(); d1 != dimensions_.end(); ++d1, ++d2) {
-        if ((*d1)->sameAs(*(*d2))) {
+        if (!(*d1)->sameAs(*(*d2))) {
             return false;
         }
     }
@@ -165,6 +159,12 @@ bool MultiDimensionalOutput::printParametrisation(std::ostream& out, const param
 }
 
 
+void MultiDimensionalOutput::jsonParametrisation(eckit::JSON& j, const param::MIRParametrisation& param) const {
+    ASSERT(!dimensions_.empty());
+    dimensions_[0]->jsonParametrisation(j, param);
+}
+
+
 void MultiDimensionalOutput::prepare(const param::MIRParametrisation& parametrisation, action::ActionPlan& plan,
                                      MIROutput& output) {
     ASSERT(!dimensions_.empty());
@@ -179,7 +179,7 @@ void MultiDimensionalOutput::print(std::ostream& out) const {
 
     const auto* sep = "";
     for (const auto& d : dimensions_) {
-        out << sep << d;
+        out << sep << *d;
         sep = ",";
     }
 

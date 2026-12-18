@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/gauss/reduced/RotatedClassic.h"
@@ -15,6 +7,7 @@
 #include <ostream>
 
 #include "mir/util/Atlas.h"
+#include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Grib.h"
 
@@ -47,15 +40,9 @@ bool RotatedClassic::sameAs(const Representation& /*unused*/) const {
 }
 
 
-Iterator* RotatedClassic::iterator() const {
-    return rotatedIterator(rotation_);
-}
-
-
 void RotatedClassic::fillGrib(grib_info& info) const {
     Classic::fillGrib(info);
-    rotation_.fillGrib(info);
-    info.grid.grid_type = CODES_UTIL_GRID_SPEC_REDUCED_ROTATED_GG;
+    rotation_.fillGrib(info, CODES_UTIL_GRID_SPEC_REDUCED_ROTATED_GG);
 }
 
 
@@ -72,6 +59,11 @@ atlas::Grid RotatedClassic::atlasGrid() const {
 
 const Gridded* RotatedClassic::croppedRepresentation(const util::BoundingBox& bbox) const {
     return new RotatedClassic(N_, rotation_, bbox, angularPrecision_);
+}
+
+
+util::Domain RotatedClassic::geographicDomain() const {
+    return rotation_.domain(domain());
 }
 
 

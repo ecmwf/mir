@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -16,6 +8,10 @@
 #include <iosfwd>
 #include <vector>
 
+
+namespace eckit {
+class JSON;
+}
 
 namespace mir {
 namespace context {
@@ -76,6 +72,15 @@ public:
     ActionNode* add(const Action&, api::MIRWatcher*);
 
     void dump(std::ostream&, size_t depth) const;
+
+    /// Actions (specs), as a JSON tree [[action, [...]], ...]
+    void json(eckit::JSON&) const;
+
+    /// Grids (specs) after executing, as a JSON tree [[grid, [...]], ...] (see recordGrids)
+    void json_grids(eckit::JSON&) const;
+
+    /// Record the grids after executing each node
+    void recordGrids();
 
     void notifyFailure(std::exception&, const Action&, api::MIRWatcher*, bool& rethrow) const;
 

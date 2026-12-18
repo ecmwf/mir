@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <iosfwd>
@@ -91,6 +83,10 @@ private:
         return j;
     }
 };
+
+
+/// HEALPix renumbering, of a resolution (Nside), from an order to another (see eckit::geo::Grid::reorder)
+std::vector<size_t> reorder_healpix(size_t Nside, const std::string& from, const std::string& to);
 
 
 }  // namespace mir::util

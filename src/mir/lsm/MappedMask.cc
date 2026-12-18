@@ -1,31 +1,25 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "MappedMask.h"
 
 #include <fcntl.h>
 #include <sys/mman.h>
-
 #include <memory>
+#include <variant>
 
+#include "eckit/geo/Grid.h"
 #include "eckit/memory/MMap.h"
 #include "eckit/os/Stat.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
-#include "mir/repres/Iterator.h"
 #include "mir/repres/Representation.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/Trace.h"
+#include "mir/util/Types.h"
 
 
 using eckit::MMap;
@@ -118,29 +112,27 @@ MappedMask::MappedMask(const std::string& name, const eckit::PathName& path,
 
     const unsigned char* mask = reinterpret_cast<unsigned char*>(address);
 
-    for (const std::unique_ptr<repres::Iterator> it(representation.iterator()); it->next();) {
-        const auto& p = it->pointUnrotated();
-        Latitude lat  = p.lat();
-        Longitude lon = p.lon().normalise(Longitude::GREENWICH);
+    for (const auto& point : representation.canonicalGridUnrotated()) {
+        const auto p   = std::get<PointLonLat>(point);
+        const auto lat = p.lat();
+        const auto lon = PointLonLat::normalise_angle_to_minimum(p.lon(), 0.);
 
-        if (lat < Latitude::SOUTH_POLE) {
-            auto msg = "GRID  returns a latitude of " + std::to_string(lat.value()) +
-                       " (lat+90)=" + std::to_string((lat + Latitude::NORTH_POLE).value());
+        if (!eckit::types::is_approximately_greater_or_equal(lat, SOUTH_POLE, PointLonLat::EPS)) {
+            auto msg =
+                "GRID  returns a latitude of " + std::to_string(lat) + " (lat+90)=" + std::to_string(lat - SOUTH_POLE);
             throw exception::SeriousBug(msg);
         }
-        ASSERT(lat >= Latitude::SOUTH_POLE);
 
-        if (lat > Latitude::NORTH_POLE) {
-            auto msg = "GRID  returns a latitude of " + std::to_string(lat.value()) +
-                       " (lat-90)=" + std::to_string((lat + Latitude::SOUTH_POLE).value());
+        if (!eckit::types::is_approximately_lesser_or_equal(lat, NORTH_POLE, PointLonLat::EPS)) {
+            auto msg =
+                "GRID  returns a latitude of " + std::to_string(lat) + " (lat-90)=" + std::to_string(lat - NORTH_POLE);
             throw exception::SeriousBug(msg);
         }
-        ASSERT(lat <= Latitude::NORTH_POLE);
 
-        int row = int((90.0 - lat.value()) * double(ROWS - 1) / Latitude::GLOBE.value());
+        int row = int((NORTH_POLE - lat) * double(ROWS - 1) / LATITUDE_GLOBE);
         ASSERT(row >= 0 && row < int(ROWS));
 
-        int col = int(lon.value() * double(COLS) / Longitude::GLOBE.value());
+        int col = int(lon * double(COLS) / LONGITUDE_GLOBE);
         ASSERT(col >= 0 && col < int(COLS));
 
         size_t pos  = COLS * size_t(row) + size_t(col);

@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -69,13 +61,11 @@ protected:
 
     // -- Methods
 
-    Iterator* unrotatedIterator() const;
-    Iterator* rotatedIterator(const util::Rotation&) const;
 
     const std::vector<long>& pls() const;
 
-    void setNj(std::vector<long>, const Latitude& s, const Latitude& n);
-    void correctWestEast(Longitude& w, Longitude& e) const;
+    void setNj(std::vector<long>, double s, double n);
+    void correctWestEast(double& w, double& e) const;
 
     // -- Overridden methods
 
@@ -101,12 +91,13 @@ private:
 
     // -- Methods
 
-    eckit::Fraction getSmallestIncrement() const;
+    double getSmallestIncrement() const;
 
     // -- Overridden methods
 
     // from Representation
     size_t frame(MIRValuesVector& values, size_t size, double missingValue) const override;
+    const Representation* globalise(data::MIRField&) const override;
     size_t numberOfPoints() const override;
     bool getLongestElementDiagonal(double&) const override;
     std::string factory() const override;

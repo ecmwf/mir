@@ -1,18 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/filter/MaskLSM.h"
 
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
@@ -45,7 +39,12 @@ bool MaskLSM::Value::get(const param::MIRParametrisation& param, const std::stri
 
 
 MaskLSM::MaskLSM(const param::MIRParametrisation& param, const std::string& key) :
-    Action(param), value_(Value::get(param, key)) {}
+    Action(param), key_(key), value_(Value::get(param, key)) {}
+
+
+void MaskLSM::json(eckit::JSON& j) const {
+    j << key_ << value();
+}
 
 
 void MaskLSM::print(std::ostream& out) const {

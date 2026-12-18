@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/stats/method/MethodT.h"
@@ -82,7 +74,7 @@ void MethodT<STATS>::variance(data::MIRField& field) const {
 
     for (auto& s : *this) {
         auto stat = s.variance();
-        *v        = std::isnan(stat) == 0 ? stat : missingValue;
+        *(v++)    = std::isnan(stat) == 0 ? stat : missingValue;
     }
 
     field.update(statistics, 0, true);
@@ -101,7 +93,7 @@ void MethodT<STATS>::stddev(data::MIRField& field) const {
 
     for (auto& s : *this) {
         auto stat = s.standardDeviation();
-        *v        = std::isnan(stat) == 0 ? stat : missingValue;
+        *(v++)    = std::isnan(stat) == 0 ? stat : missingValue;
     }
 
     field.update(statistics, 0, true);

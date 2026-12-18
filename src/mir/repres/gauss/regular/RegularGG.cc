@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/gauss/regular/RegularGG.h"
@@ -16,7 +8,6 @@
 #include <ostream>
 #include <utility>
 
-#include "mir/repres/gauss/GaussianIterator.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/GridBox.h"
@@ -45,12 +36,6 @@ bool RegularGG::sameAs(const Representation& other) const {
 }
 
 
-Iterator* RegularGG::iterator() const {
-    std::vector<long> pl(N_ * 2, long(4 * N_));
-    return new gauss::GaussianIterator(latitudes(), std::move(pl), bbox_, N_, Nj_, k_);
-}
-
-
 const Gridded* RegularGG::croppedRepresentation(const util::BoundingBox& bbox) const {
     return new RegularGG(N_, bbox, angularPrecision_);
 }
@@ -70,28 +55,27 @@ std::vector<util::GridBox> RegularGG::gridBoxes() const {
     std::vector<double> latEdges = calculateUnrotatedGridBoxLatitudeEdges();
 
     const auto dom   = domain();
-    const auto north = dom.north().value();
+    const auto north = dom.north();
     const auto west  = dom.west();
-    const auto south = dom.south().value();
+    const auto south = dom.south();
     const auto east  = dom.east();
 
     const auto periodic = isPeriodicWestEast();
 
 
     // longitude edges
-    auto lon0 = west;
-    auto we   = (east - west).fraction() / (periodic ? Ni_ : Ni_ - 1);
-    eckit::Fraction half(1, 2);
+    const auto lon0 = west;
+    const auto we   = (east - west) / static_cast<double>(periodic ? Ni_ : Ni_ - 1);
 
     std::vector<double> lonEdges(Ni_ + 1);
-    lonEdges[0] = (lon0 - we / 2).value();
+    lonEdges[0] = lon0 - we / 2.;
     for (size_t i = 0; i < Ni_; ++i) {
-        lonEdges[i + 1] = (lon0 + (i + half) * we).value();
+        lonEdges[i + 1] = lon0 + (static_cast<double>(i) + 0.5) * we;
     }
 
     if (!periodic) {
-        lonEdges.front() = std::max(west.value(), lonEdges.front());
-        lonEdges.back()  = std::min(east.value(), lonEdges.back());
+        lonEdges.front() = std::max(west, lonEdges.front());
+        lonEdges.back()  = std::min(east, lonEdges.back());
     }
 
 
@@ -100,16 +84,10 @@ std::vector<util::GridBox> RegularGG::gridBoxes() const {
     r.reserve(Ni_ * Nj_);
 
     for (size_t j = k_; j < k_ + Nj_; ++j) {
-        Longitude lon1 = lon0;
-
         for (size_t i = 0; i < Ni_; ++i) {
-            auto l = lon1;
-            lon1   = l + Longitude(we * (i + half));
             r.emplace_back(std::min(north, latEdges[j]), lonEdges[i], std::max(south, latEdges[j + 1]),
                            lonEdges[i + 1]);
         }
-
-        ASSERT(periodic ? lon0 == lon1.normalise(lon0) : lon0 <= lon1.normalise(lon0));
     }
 
     ASSERT(r.size() == Ni_ * Nj_);

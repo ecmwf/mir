@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/IrregularLatlon.h"
@@ -15,11 +7,12 @@
 #include <cmath>
 #include <ostream>
 
+#include "eckit/spec/Custom.h"
+#include "eckit/types/FloatCompare.h"
 #include "eckit/utils/MD5.h"
 
 #include "mir/api/mir_config.h"
 #include "mir/param/MIRParametrisation.h"
-#include "mir/repres/Iterator.h"
 #include "mir/util/Domain.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
@@ -88,8 +81,8 @@ bool IrregularLatlon::getLongestElementDiagonal(double& d) const {
         const auto& latAwayFromEquator(latitudes_[away ? j - 1 : j]);
         const auto& latCloserToEquator(latitudes_[away ? j : j - 1]);
 
-        d = std::max(d, util::Earth::distance(atlas::PointLonLat(0., latCloserToEquator),
-                                              atlas::PointLonLat(we, latAwayFromEquator)));
+        d = std::max(d,
+                     util::Earth::distance(PointLonLat{0., latCloserToEquator}, PointLonLat{we, latAwayFromEquator}));
     }
 
     ASSERT(d > 0.);
@@ -144,95 +137,35 @@ void IrregularLatlon::fillMeshGen(util::MeshGeneratorParameters& params) const {
 
 
 util::Domain IrregularLatlon::domain() const {
-    const Latitude n  = includesNorthPole() ? Latitude::NORTH_POLE.value() : north_;
-    const Latitude s  = includesSouthPole() ? Latitude::SOUTH_POLE.value() : south_;
-    const Longitude w = west_;
-    const Longitude e = isPeriodicWestEast() ? west_ + Longitude::GLOBE.value() : east_;
+    const auto n = includesNorthPole() ? NORTH_POLE : north_;
+    const auto s = includesSouthPole() ? SOUTH_POLE : south_;
+    const auto w = west_;
+    const auto e = isPeriodicWestEast() ? west_ + LONGITUDE_GLOBE : east_;
 
     return util::Domain(n, w, s, e);
 }
 
 
-class IrregularLatlonIterator : public Iterator {
-    size_t i_;
-    size_t ni_;
-    size_t j_;
-    size_t nj_;
-    size_t count_;
-    bool first_;
-
-    const std::vector<double>& latitudes_;
-    const std::vector<double>& longitudes_;
-
-    void print(std::ostream& out) const override {
-        out << "IrregularLatlonIterator[";
-        Iterator::print(out);
-        out << "]";
-    }
-
-    bool next(Latitude& lat, Longitude& lon) override {
-        if (j_ < nj_) {
-            if (i_ < ni_) {
-                lat = latitudes_[j_];
-                lon = longitudes_[i_];
-
-                if (first_) {
-                    first_ = false;
-                }
-                else {
-                    count_++;
-                }
-
-                if (++i_ == ni_) {
-                    ++j_;
-                    i_ = 0;
-                }
-
-                return true;
-            }
-        }
-        return false;
-    }
-
-    size_t index() const override { return count_; }
-
-public:
-    // TODO: Consider keeping a reference on the latitudes and bbox, to avoid copying
-
-    IrregularLatlonIterator(const std::vector<double>& latitudes, const std::vector<double>& longitudes) :
-        i_(0),
-        ni_(longitudes.size()),
-        j_(0),
-        nj_(latitudes.size()),
-        count_(0),
-        first_(true),
-        latitudes_(latitudes),
-        longitudes_(longitudes) {}
-
-    ~IrregularLatlonIterator() override {
-        auto count = count_ + (i_ > 0 || j_ > 0 ? 1 : 0);
-        ASSERT(count == ni_ * nj_);
-    }
-};
-
-
-Iterator* IrregularLatlon::iterator() const {
-    return new IrregularLatlonIterator(latitudes_, longitudes_);
+void IrregularLatlon::fillSpec(CustomSpec& spec) const {
+    spec.set("type", "irregular_ll");
+    spec.set("latitudes", latitudes_);
+    spec.set("longitudes", longitudes_);
 }
 
 
 bool IrregularLatlon::isPeriodicWestEast() const {
-    return (east_ - west_) + west_east_ >= Longitude::GLOBE.value();
+    return eckit::types::is_approximately_greater_or_equal((east_ - west_) + west_east_, LONGITUDE_GLOBE,
+                                                           PointLonLat::EPS);
 }
 
 
 bool IrregularLatlon::includesNorthPole() const {
-    return north_ + south_north_ >= Latitude::NORTH_POLE.value();
+    return eckit::types::is_approximately_greater_or_equal(north_ + south_north_, NORTH_POLE, PointLonLat::EPS);
 }
 
 
 bool IrregularLatlon::includesSouthPole() const {
-    return south_ - south_north_ <= Latitude::SOUTH_POLE.value();
+    return eckit::types::is_approximately_lesser_or_equal(south_ - south_north_, SOUTH_POLE, PointLonLat::EPS);
 }
 
 

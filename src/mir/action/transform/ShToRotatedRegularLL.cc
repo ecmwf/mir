@@ -1,18 +1,12 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/action/transform/ShToRotatedRegularLL.h"
 
 #include <ostream>
+
+#include "eckit/log/JSON.h"
 
 #include "mir/action/transform/InvtransScalar.h"
 #include "mir/action/transform/InvtransVodTouv.h"
@@ -50,6 +44,16 @@ bool ShToRotatedRegularLL<Invtrans>::sameAs(const Action& other) const {
 
 
 template <class Invtrans>
+void ShToRotatedRegularLL<Invtrans>::json(eckit::JSON& j) const {
+    ShToGridded::json(j);
+    Invtrans::json(j);
+    j << "grid" << spec_value(increments_);
+    j << "area" << spec_value(bbox_);
+    j << "rotation" << spec_value(rotation_);
+}
+
+
+template <class Invtrans>
 void ShToRotatedRegularLL<Invtrans>::print(std::ostream& out) const {
     out << "ShToRotatedRegularLL[";
     ShToGridded::print(out);
@@ -76,7 +80,7 @@ template <class Invtrans>
 const repres::Representation* ShToRotatedRegularLL<Invtrans>::outputRepresentation() const {
 
     util::BoundingBox bbox(bbox_);
-    const PointLatLon ref(bbox_.south(), bbox_.west());
+    const PointLonLat ref{bbox_.west(), bbox_.south()};
 
     repres::latlon::LatLon::globaliseBoundingBox(bbox, increments_, ref);
 

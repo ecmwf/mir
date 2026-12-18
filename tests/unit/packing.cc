@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include <map>
@@ -22,6 +14,7 @@
 #include "mir/param/CombinedParametrisation.h"
 #include "mir/param/SimpleParametrisation.h"
 #include "mir/util/Exceptions.h"
+#include "mir/util/Grib.h"
 #include "mir/util/Log.h"
 
 
@@ -143,6 +136,35 @@ CASE("Packing") {
     }
 
 
+    SECTION("packing=ccsds, edition of the packing (before the representation fills)") {
+        // the edition the representation fills its keys for (fillEdition) is the one encoded
+        auto edition = [](const grib::Packing& pack) {
+            grib_info info;
+            info.packing.editionNumber = 0;
+            pack.fillEdition(info);
+            return info.packing.editionNumber;
+        };
+
+        api::MIRJob job;
+        job.set("packing", "ccsds");
+        job.set("grib-edition-conversion", true);
+
+        // GRIB1 input: GRIB2, as ccsds needs, without the user asking
+        std::unique_ptr<grib::Packing> pack(
+            grib::Packing::build(*Combine(job, fields["grid_simple, edition=1"]).param));
+        EXPECT_EQUAL(edition(*pack), 2L);
+
+        // GRIB2 input: as the input's
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=2"]).param));
+        EXPECT_EQUAL(edition(*pack), 0L);
+
+        // as requested, even if as the input's
+        job.set("edition", 2);
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=2"]).param));
+        EXPECT_EQUAL(edition(*pack), 2L);
+    }
+
+
     SECTION("grib-packing-always-set=true") {
         api::MIRJob job;
         job.set("grid", "1/1");
@@ -190,6 +212,48 @@ CASE("Packing") {
                 check_packing_edition_bits(*pack, field_spectral ? "simple" : "");
             }
         }
+    }
+
+
+    SECTION("compatibility=adjust-spectral-packing") {
+        // spectral simple packing, requested or as the input's, is encoded as complex; gridded packing is as requested
+        param::SimpleParametrisation spectral_simple;
+        spectral_simple.set(
+            "input",
+            "{artificialInput:constant,constant:0.,accuracy:16,truncation:1279,edition:1,packing:simple,"
+            "spectral:true}");
+
+        // the packing type encoded (fill), or 0 if the input's
+        auto packing_type = [](const grib::Packing& pack) {
+            grib_info info;
+            pack.fill(nullptr, info);
+            return info.packing.packing == CODES_UTIL_PACKING_USE_PROVIDED ? info.packing.packing_type : 0L;
+        };
+
+        api::MIRJob job;
+        job.set("packing", "simple");
+
+        // without the compatibility, as the input's
+        std::unique_ptr<grib::Packing> pack(grib::Packing::build(*Combine(job, spectral_simple).param));
+        check_packing_edition_bits(*pack);
+        EXPECT_EQUAL(packing_type(*pack), 0L);
+
+        job.set("compatibility", "adjust-spectral-packing");
+
+        // spectral simple packing of the input, as complex
+        pack.reset(grib::Packing::build(*Combine(job, spectral_simple).param));
+        check_packing_edition_bits(*pack, "simple");
+        EXPECT_EQUAL(packing_type(*pack), long(CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX));
+
+        // spectral simple packing requested of other input, as complex
+        pack.reset(grib::Packing::build(*Combine(job, fields["spectral_complex, edition=1"]).param));
+        check_packing_edition_bits(*pack, "simple");
+        EXPECT_EQUAL(packing_type(*pack), long(CODES_UTIL_PACKING_TYPE_SPECTRAL_COMPLEX));
+
+        // gridded simple packing, not adjusted (as the input's)
+        pack.reset(grib::Packing::build(*Combine(job, fields["grid_simple, edition=1"]).param));
+        check_packing_edition_bits(*pack);
+        EXPECT_EQUAL(packing_type(*pack), 0L);
     }
 }
 

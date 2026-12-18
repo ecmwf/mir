@@ -1,22 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/output/RawOutput.h"
 
 #include <cstring>
-#include <memory>
 #include <ostream>
 
-#include "eckit/geo/Grid.h"
+#include "eckit/spec/Spec.h"
 
 #include "mir/action/context/Context.h"
 #include "mir/data/MIRField.h"
@@ -37,16 +28,16 @@ size_t RawOutput::save(const param::MIRParametrisation& /*param*/, context::Cont
     field.validate();
 
     // save metadata
-    std::unique_ptr<const eckit::geo::Grid> grid(
-        eckit::geo::GridFactory::build(repres::RepresentationHandle(field.representation())->spec()));
-    metadata_.set("grid", grid->spec_str());
+    repres::RepresentationHandle repres(field.representation());
+    metadata_.set("grid", repres->spec().str());
     if (field.hasMissing()) {
         metadata_.set("missing_value", field.missingValue());
     }
 
     // save data
     ASSERT(field.dimensions() == 1);
-    const auto& values = field.values(0);
+    auto values = field.values(0);
+    repres->reorderFromCanonical(values);
 
     size_ = values.size();
     ASSERT(size_ <= count_);

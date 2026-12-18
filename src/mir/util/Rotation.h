@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -34,7 +26,8 @@ class MIRParametrisation;
 }
 namespace util {
 class BoundingBox;
-}
+class Domain;
+}  // namespace util
 }  // namespace mir
 
 
@@ -61,9 +54,8 @@ class Rotation {
 public:
     // -- Constructors
     explicit Rotation(const param::MIRParametrisation&);
-    explicit Rotation(const Latitude& south_pole_latitude   = Latitude::SOUTH_POLE,
-                      const Longitude& south_pole_longitude = Longitude::GREENWICH,
-                      double south_pole_rotation_angle      = 0.);
+    explicit Rotation(double south_pole_latitude = -90., double south_pole_longitude = 0.,
+                      double south_pole_rotation_angle = 0.);
 
     // -- Destructor
 
@@ -78,12 +70,14 @@ public:
 
     const eckit::geo::projection::Rotation& rotation() const { return rotation_; }
     BoundingBox boundingBox(const BoundingBox&) const;
+    Domain domain(const Domain&) const;
 
-    Latitude south_pole_latitude() const { return rotation_.south_pole().lat(); }
-    Longitude south_pole_longitude() const { return rotation_.south_pole().lon(); }
+    double south_pole_latitude() const { return rotation_.south_pole().lat(); }
+    double south_pole_longitude() const { return rotation_.south_pole().lon(); }
     double south_pole_rotation_angle() const { return rotation_.angle(); }
 
-    void fillGrib(grib_info&) const;
+    /// The rotation and the rotated grid type, but of no rotation (identity) the grid type stays (unrotated)
+    void fillGrib(grib_info&, long rotatedGridType) const;
     void fillJob(api::MIRJob&) const;
     void fillSpec(eckit::spec::Custom&) const;
     void makeName(std::ostream&) const;

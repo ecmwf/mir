@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #pragma once
@@ -70,10 +62,21 @@ protected:
     ///@return global Gaussian quadrature weigths
     const std::vector<double>& weights() const;
 
-    bool angleApproximatelyEqual(const Latitude&, const Latitude&) const;
-    bool angleApproximatelyEqual(const Longitude&, const Longitude&) const;
+    /// Angles equal to the angular precision (as encoded), otherwise to PointLonLat::EPS
+    bool angleApproximatelyEqual(double, double) const;
 
-    void correctSouthNorth(Latitude& s, Latitude& n, bool in = true) const;
+    void correctSouthNorth(double& s, double& n, bool in = true) const;
+
+    struct Row {
+        double first;
+        double last;
+        double increment;
+        size_t size;
+    };
+
+    /// The longitudes of a row of Ni points around within West/East (the first from West), as of the grid's rows
+    /// (eckit::geo), a bound within precision of a longitude including it
+    static Row row(long Ni, double west, double east, double precision = 0.);
 
     std::vector<double> calculateUnrotatedGridBoxLatitudeEdges() const;
 
@@ -84,6 +87,7 @@ protected:
     void validate(const MIRValuesVector&) const override;
 
     std::string intersectionOnCrop() const override { return "input-intersects-output"; }
+    bool valuesInDefaultOrder() const override { return true; }
 
     bool includesNorthPole() const override;
     bool includesSouthPole() const override;

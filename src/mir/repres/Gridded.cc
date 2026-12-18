@@ -1,17 +1,13 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/repres/Gridded.h"
 
+#include <string>
+
+#include "eckit/geo/Grid.h"
+#include "eckit/geo/order/Scan.h"
 #include "eckit/geo/projection/Rotation.h"
 
 #include "mir/util/Domain.h"
@@ -38,16 +34,48 @@ void Gridded::fillSpec(CustomSpec& spec) const {
 }
 
 
-void Gridded::reorder(MIRValuesVector& /*unused*/) const {
-    // assume iterators do the right thing
+namespace {
+
+
+void reorder(MIRValuesVector& values, const eckit::geo::Grid& grid, const std::string& from, const std::string& to) {
+    if (from == to) {
+        return;
+    }
+
+    const auto ren = grid.reorder(from, to);
+    ASSERT(values.size() == ren.size());
+
+    MIRValuesVector out(values.size());
+    for (size_t k = 0; k < ren.size(); ++k) {
+        out[ren[k]] = values[k];
+    }
+
+    values.swap(out);
+}
+
+
+}  // namespace
+
+
+void Gridded::reorderToCanonical(MIRValuesVector& values) const {
+    if (valuesInDefaultOrder()) {
+        reorder(values, grid(), grid().order(), eckit::geo::order::Scan::order_default());
+    }
+}
+
+
+void Gridded::reorderFromCanonical(MIRValuesVector& values) const {
+    if (valuesInDefaultOrder()) {
+        reorder(values, grid(), eckit::geo::order::Scan::order_default(), grid().order());
+    }
 }
 
 
 util::Domain Gridded::domain() const {
-    const Latitude& n  = includesNorthPole() ? Latitude::NORTH_POLE : bbox_.north();
-    const Latitude& s  = includesSouthPole() ? Latitude::SOUTH_POLE : bbox_.south();
-    const Longitude& w = bbox_.west();
-    const Longitude& e = isPeriodicWestEast() ? bbox_.west() + Longitude::GLOBE : bbox_.east();
+    const auto n = includesNorthPole() ? NORTH_POLE : bbox_.north();
+    const auto s = includesSouthPole() ? SOUTH_POLE : bbox_.south();
+    const auto w = bbox_.west();
+    const auto e = isPeriodicWestEast() ? w + LONGITUDE_GLOBE : bbox_.east();
 
     return util::Domain(n, w, s, e);
 }

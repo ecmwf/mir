@@ -1,13 +1,5 @@
-/*
- * (C) Copyright 1996- ECMWF.
- *
- * This software is licensed under the terms of the Apache Licence Version 2.0
- * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
- *
- * In applying this licence, ECMWF does not waive the privileges and immunities
- * granted to it by virtue of its status as an intergovernmental organisation nor
- * does it submit to any jurisdiction.
- */
+// SPDX-FileCopyrightText: 1996- European Centre for Medium-Range Weather Forecasts (ECMWF)
+// SPDX-License-Identifier: Apache-2.0
 
 
 #include "mir/key/grid/GridPattern.h"
@@ -70,7 +62,7 @@ std::string GridPattern::match(const std::string& name) {
     bool conflicts = false;
     auto k         = m->cend();
     for (auto j = m->cbegin(); j != m->cend() && !conflicts; ++j) {
-        if (j->second->regex_.match(name)) {
+        if (j->second->matches(name)) {
             conflicts = k != m->cend();
             k         = j;
         }
@@ -94,7 +86,7 @@ const Grid* GridPattern::lookup(const std::string& name) {
 
     auto k = m->cend();
     for (auto j = m->cbegin(); j != m->cend(); ++j) {
-        if (j->second->regex_.match(name)) {
+        if (j->second->matches(name)) {
             Log::debug() << "GridPattern: '" << j->second->pattern_ << "' match" << std::endl;
 
             if (k != m->cend()) {
