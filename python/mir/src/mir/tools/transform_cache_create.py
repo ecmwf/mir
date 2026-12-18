@@ -11,8 +11,10 @@ Some of what a spectral transform needs is costly to make and worth keeping: mea
 the "local" transforms). MIR makes them when first needed and caches them, which is then paid for by whichever job
 comes first. This tool pays for it instead: it runs the job, for each transform asked, on a field of zeros.
 
-The caches depend on the job's options as well as on the truncation and grid, so the options given here have to be
-those of the jobs to come (the transform options, and those that decide the grid transformed to, as --intgrid).
+The caches depend on the job's options as well as on the grid, so the options given here have to be those of the jobs
+to come (the transform options, and those that decide the grid transformed to, as --intgrid). Tables of Legendre
+polynomials also depend on the truncation. Measured FFT plans alone do not: one cache per grid serves every truncation,
+so one transform per grid is enough here.
 Caching has to be on (it is by default, see mir.cache()), and the caches are written where MIR is configured to.
 """
 
