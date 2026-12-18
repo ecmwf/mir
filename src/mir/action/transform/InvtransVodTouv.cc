@@ -10,6 +10,7 @@
 #include "eckit/log/JSON.h"
 
 #include "mir/data/MIRField.h"
+#include "mir/repres/sh/SphericalHarmonics.h"
 #include "mir/util/Exceptions.h"
 #include "mir/util/Log.h"
 #include "mir/util/Trace.h"
@@ -53,6 +54,10 @@ void InvtransVodTouv::sh2grid(data::MIRField& field, const ShToGridded::atlas_tr
     std::vector<const double*> d(F);
     std::vector<double*> gp(2 * F);
     for (size_t f = 0; f < F; ++f) {
+        // (the transform is given no sizes: it reads a spectrum of its truncation from each pointer)
+        repres::sh::SphericalHarmonics::check_spectra_size(field.values(2 * f + 0), size_t(trans.truncation()));
+        repres::sh::SphericalHarmonics::check_spectra_size(field.values(2 * f + 1), size_t(trans.truncation()));
+
         vo[f]     = field.values(2 * f + 0).data();
         d[f]      = field.values(2 * f + 1).data();
         gp[f]     = output[2 * f + 0].data();

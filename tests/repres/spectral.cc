@@ -174,6 +174,10 @@ CASE("SphericalHarmonics: interlaced spectra") {
     EXPECT_THROWS_AS(SphericalHarmonics::interlace_spectra(interlaced, coefficients(T + 1), T, nc, 0, 2),
                      exception::UserError);
     EXPECT_THROWS_AS(SphericalHarmonics::interlace_spectra(interlaced, a, T, nc, 2, 2), eckit::AssertionFailed);
+
+    // a spectrum of another truncation is not passed on
+    EXPECT_NO_THROW(SphericalHarmonics::check_spectra_size(a, T));
+    EXPECT_THROWS_AS(SphericalHarmonics::check_spectra_size(coefficients(T + 1), T), exception::UserError);
 }
 
 

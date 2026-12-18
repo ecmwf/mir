@@ -140,19 +140,26 @@ void SphericalHarmonics::truncate(size_t truncation_from, size_t truncation_to, 
 }
 
 
+void SphericalHarmonics::check_spectra_size(const MIRValuesVector& spectra, size_t truncation) {
+    const auto size = number_of_complex_coefficients(truncation) * 2;
+
+    if (spectra.size() != size) {
+        const std::string msg = "MIRSpectralTransform: expected field values size " + std::to_string(size) +
+                                " (T=" + std::to_string(truncation) + "), " + " got " + std::to_string(spectra.size());
+        Log::error() << msg << std::endl;
+        throw exception::UserError(msg);
+    }
+}
+
+
 void SphericalHarmonics::interlace_spectra(MIRValuesVector& interlaced, const MIRValuesVector& spectra,
                                            size_t truncation, size_t numberOfComplexCoefficients, size_t index,
                                            size_t indexTotal) {
     ASSERT(index < indexTotal);
     ASSERT(numberOfComplexCoefficients * 2 * indexTotal == interlaced.size());
+    ASSERT(numberOfComplexCoefficients == number_of_complex_coefficients(truncation));
 
-    if (spectra.size() != numberOfComplexCoefficients * 2) {
-        const std::string msg = "MIRSpectralTransform: expected field values size " +
-                                std::to_string(numberOfComplexCoefficients * 2) + " (T=" + std::to_string(truncation) +
-                                "), " + " got " + std::to_string(spectra.size());
-        Log::error() << msg << std::endl;
-        throw exception::UserError(msg);
-    }
+    check_spectra_size(spectra, truncation);
 
     for (size_t j = 0; j < numberOfComplexCoefficients * 2; ++j) {
         interlaced[j * indexTotal + index] = spectra[j];
