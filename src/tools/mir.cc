@@ -368,10 +368,10 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<caching::legendre::LegendreLoaderFactory>(
             "legendre-loader", "Select how to load Legendre coefficients in memory"));
 
-        if constexpr (MIR_HAVE_OMP) {
-            options_.push_back(
-                new SimpleOption<size_t>("parallel-omp-num-threads", "Set number of threads for OMP parallel regions"));
-        }
+        options_.push_back(new SimpleOption<size_t>(
+            "parallel-omp-num-threads",
+            "Set number of threads for OMP parallel regions: Atlas/Trans spectral transforms (type 'mp', Atlas built "
+            "with OpenMP) and, if MIR is built with OpenMP, interpolation methods (default: as OMP_NUM_THREADS)"));
 
         //==============================================
         // Only show these options if debug channel is active

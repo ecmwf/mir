@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "atlas/parallel/omp/omp.h"
+
 #include "eckit/log/JSON.h"
 #include "eckit/parser/YAMLParser.h"
 #include "eckit/system/MemoryInfo.h"
@@ -268,6 +270,12 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
             }
             options_.set(option, value);
         }
+    }
+
+
+    // threads of the transforms (Atlas/Trans type 'mp', as Atlas is built); if not set, as the environment says
+    if (int num_threads = 0; parametrisation().get("parallel-omp-num-threads", num_threads) && num_threads > 0) {
+        atlas_omp_set_num_threads(num_threads);
     }
 
 
