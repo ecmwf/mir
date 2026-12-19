@@ -83,7 +83,7 @@ CASE("transform.sh-*-to-gridspec, properties") {
     auto b = make_checked("{type: transform.sh-vod-to-uv-gridspec, grid: {grid: O16}}");
 
     EXPECT_EQUAL(std::string(a->name()), "ShToGridSpec");
-    EXPECT(contains(str(*a), "ShToGridSpec[type=local") && contains(str(*a), ",gridspec="));
+    EXPECT(contains(str(*a), "ShToGridSpec[type=mp") && contains(str(*a), ",gridspec="));
     EXPECT(contains(str(*b), "invtrans=<vod2uv>"));
     EXPECT(contains(a->json_str(false), R"("grid":{"grid":"O16"})"));
 

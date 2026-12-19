@@ -36,6 +36,7 @@ netcdf = ["netCDF4"]
 
 [project.scripts]
 mir-gridspec-from-file    = "mir.tools.gridspec_from_file:main"
+mir-transform-cache-create = "mir.tools.transform_cache_create:main"
 mir-weight-matrix-convert = "mir.tools.weight_matrix_convert:main"
 mir-weight-matrix-create  = "mir.tools.weight_matrix_create:main"
 

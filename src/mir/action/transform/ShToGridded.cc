@@ -4,9 +4,13 @@
 
 #include "mir/action/transform/ShToGridded.h"
 
+#include <algorithm>
 #include <ostream>
 #include <sstream>
+#include <utility>
 #include <vector>
+
+#include "atlas/parallel/omp/omp.h"
 
 #include "eckit/log/JSON.h"
 #include "eckit/parser/YAMLParser.h"
@@ -175,7 +179,13 @@ void ShToGridded::transform(data::MIRField& field, const repres::Representation&
         parametrisation().get("caching", caching);
 
         auto j = trans_cache.find(key);
-        if (j != trans_cache.end()) {
+        if (creator.supported() && !creator.cacheable()) {
+
+            // nothing to cache (as 'mp' by default: Legendre polynomials generated on the fly, FFT plans estimated),
+            // so no Legendre cache is created or loaded; with tables, or measured FFT plans, there is
+            trans = atlas_trans_t(grid, domain, truncation, options_);
+        }
+        else if (j != trans_cache.end()) {
 
             ASSERT(j->transCache_);
             trans = atlas_trans_t(j->transCache_, grid, domain, truncation, options_);
@@ -223,8 +233,8 @@ void ShToGridded::transform(data::MIRField& field, const repres::Representation&
 
 ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param) {
 
-    // use the 'local' spectral transforms
-    std::string type = "local";
+    // use the 'mp' spectral transforms
+    std::string type = "mp";
     parametrisation().get("atlas-trans-type", type);
 
     if (!atlas::trans::Trans::hasBackend(type)) {
@@ -237,6 +247,36 @@ ShToGridded::ShToGridded(const param::MIRParametrisation& param) : Action(param)
     }
 
     options_.set(atlas::option::type(type));
+
+
+    // Atlas/Trans options as "atlas-trans-<option>" ('_' as '-'), only set if requested (so the options, and their
+    // digest, are otherwise unchanged); each option with whether it requires type 'mp'
+    const std::vector<std::pair<std::string, bool>> transOptions{
+        {"legendre_precision", true}, {"fft_precision", true}, {"fft", false},
+        {"matrix_multiply", false},   {"polar_cutoff", true},  {"legendre", true}};
+
+    for (const auto& transOption : transOptions) {
+        const auto& option = transOption.first;
+        const auto mpOnly  = transOption.second;
+
+        auto key = "atlas-trans-" + option;
+        std::replace(key.begin(), key.end(), '_', '-');
+
+        if (std::string value; parametrisation().get(key, value)) {
+            if (mpOnly && type != "mp") {
+                std::ostringstream msg;
+                msg << "ShToGridded: Atlas/Trans option '" << key << "' requires type 'mp' (type is '" << type << "')";
+                throw exception::UserError(msg.str());
+            }
+            options_.set(option, value);
+        }
+    }
+
+
+    // threads of the transforms (Atlas/Trans type 'mp', as Atlas is built); if not set, as the environment says
+    if (int num_threads = 0; parametrisation().get("parallel-omp-num-threads", num_threads) && num_threads > 0) {
+        atlas_omp_set_num_threads(num_threads);
+    }
 
 
     // TODO: MIR-183 let Trans decide the best Legendre transform method
@@ -309,8 +349,9 @@ bool ShToGridded::mergeWithNext(const Action& next) {
         }
     }
 
-    // make use of the area cropping action downstream (no merge)
-    bool canMerge = "local" == options_.getString("type", "?");
+    // make use of the area cropping action downstream (no merge), for the backends supporting it
+    const auto type = options_.getString("type", "?");
+    bool canMerge   = type == "local" || type == "mp";
 
     if (!cropping_ && next.canCrop() && canMerge) {
         const util::BoundingBox& bbox = next.outputBoundingBox();

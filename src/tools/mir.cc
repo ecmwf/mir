@@ -75,8 +75,29 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<util::SpectralOrderFactory>(
             "spectral-order", "Spectral/gridded transform order of accuracy)"));
         options_.push_back(new SimpleOption<bool>("atlas-trans-flt", "Atlas/Trans Fast Legendre Transform"));
-        options_.push_back(new SimpleOption<std::string>("atlas-trans-type",
-                                                         "Atlas/Trans spectral transforms type (default 'local')"));
+        options_.push_back(
+            new SimpleOption<std::string>("atlas-trans-type", "Atlas/Trans spectral transforms type (default 'mp')"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-legendre-precision",
+            "Atlas/Trans precision of the Legendre transforms (polynomials and products), fp64 (default) or fp32; "
+            "input/output stays fp64 (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-fft-precision", "Atlas/Trans precision of the FFTs, fp64 (default) or fp32 (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-fft",
+            "Atlas/Trans FFT backend: fftw-estimate, fftw-measure, mkl or pocketfft (default: the library's)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-matrix-multiply",
+            "Atlas/Trans Legendre matrix multiplications: type 'mp' auto (default), builtin-kernel or blas; other "
+            "types an eckit dense backend"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-polar-cutoff",
+            "Atlas/Trans polar latitudes cut where the Legendre polynomials are negligible, auto (default), off, or "
+            "the threshold (type 'mp' only)"));
+        options_.push_back(new SimpleOption<std::string>(
+            "atlas-trans-legendre",
+            "Atlas/Trans Legendre polynomials, on-the-fly (default, no Legendre cache) or table (cached, as "
+            "legendre-loader) (type 'mp' only)"));
 
         //==============================================
         options_.push_back(new Separator("Interpolation"));
@@ -347,10 +368,10 @@ struct MIR : MIRTool {
         options_.push_back(new FactoryOption<caching::legendre::LegendreLoaderFactory>(
             "legendre-loader", "Select how to load Legendre coefficients in memory"));
 
-        if constexpr (MIR_HAVE_OMP) {
-            options_.push_back(
-                new SimpleOption<size_t>("parallel-omp-num-threads", "Set number of threads for OMP parallel regions"));
-        }
+        options_.push_back(new SimpleOption<size_t>(
+            "parallel-omp-num-threads",
+            "Set number of threads for OMP parallel regions: Atlas/Trans spectral transforms (type 'mp', Atlas built "
+            "with OpenMP) and, if MIR is built with OpenMP, interpolation methods (default: as OMP_NUM_THREADS)"));
 
         //==============================================
         // Only show these options if debug channel is active

@@ -37,6 +37,9 @@ public:
 
     static size_t number_of_complex_coefficients(size_t truncation) { return (truncation + 1) * (truncation + 2) / 2; }
 
+    /// @throws UserError if a spectrum is not of a truncation (those reading it rely on its size)
+    static void check_spectra_size(const MIRValuesVector& spectra, size_t truncation);
+
     static void interlace_spectra(MIRValuesVector& interlaced, const MIRValuesVector& spectra, size_t truncation,
                                   size_t numberOfComplexCoefficients, size_t index, size_t indexTotal);
 
