@@ -41,7 +41,7 @@ repos:
   hooks:
   - id: reuse
 - repo: https://github.com/ecmwf/ci-infrastructure
-  rev: 63a32e7610b24cf996b2fb07e600568c6652a13f
+  rev: 16154db146b78057ed2e56c5d5bf1e7576e41baa
   hooks:
   - id: check-ci-approval
   - id: check-ci-result
